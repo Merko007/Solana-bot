@@ -20,4 +20,7 @@ curl -fs http://127.0.0.1:8766/stav > /dev/null && echo BEZI_NA_POZADI > smoke/p
 adb shell dumpsys activity services sk.merko.solanabot > smoke/sluzba.txt
 adb logcat -d > smoke/logcat.txt
 grep -E "python\.|SolanaBot|FATAL|AndroidRuntime" smoke/logcat.txt | tail -60
+set +x
+echo "STAV $(head -c 1500 smoke/stav.json)"
+echo "OBRAZOK $(base64 -w0 smoke/obrazovka.png)"
 test $ok = 1 && test -f smoke/pozadie.txt
