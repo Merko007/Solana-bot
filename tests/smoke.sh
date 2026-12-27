@@ -2,7 +2,7 @@
 # Spustí APK na virtuálnom telefóne a overí, že bot aj panel naozaj bežia.
 set -x
 mkdir -p smoke
-adb install -g SolanaBot.apk || exit 1
+adb install -g Drax.apk || exit 1
 adb logcat -c
 adb shell am start -W -n sk.merko.solanabot/.MainActivity || exit 1
 adb forward tcp:8766 tcp:8766
