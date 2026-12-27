@@ -16,7 +16,7 @@ import api                                                # noqa: E402
 from accounts import Accounts                             # noqa: E402
 
 OPEN = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
-URL = "http://127.0.0.1:8766"
+URL = "http://127.0.0.1:%d" % android_main.PORT
 
 
 def offline(*args, **kwargs):

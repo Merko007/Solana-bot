@@ -21,7 +21,7 @@ import android.widget.FrameLayout;
 
 /** Okno s panelom bota. */
 public class MainActivity extends Activity {
-    private static final String PANEL = "http://127.0.0.1:8766/";
+    private static final String PANEL = "http://127.0.0.1:8767/";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView web;
 

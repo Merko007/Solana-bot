@@ -5,7 +5,7 @@ mkdir -p smoke
 adb install -g Drax.apk || exit 1
 adb logcat -c
 adb shell am start -W -n sk.merko.solanabot/.MainActivity || exit 1
-adb forward tcp:8766 tcp:8766
+adb forward tcp:8766 tcp:8767
 ok=0
 for i in $(seq 1 45); do
   curl -fs http://127.0.0.1:8766/ -o smoke/panel.html && ok=1 && break
