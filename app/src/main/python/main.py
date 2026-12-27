@@ -98,7 +98,7 @@ def cancellable_client(stop):
     return client
 
 
-def main(argv=None, stop=None, web=None, data_dir=None, owner=None):
+def main(argv=None, stop=None, web=None, data_dir=None, owner=None, view=False):
     ap = argparse.ArgumentParser()
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--check", action="store_true")
@@ -181,6 +181,8 @@ def main(argv=None, stop=None, web=None, data_dir=None, owner=None):
             return {"type": "error", "message": "Konto sa práve odhlásilo."}
 
     def act(job):
+        if view and job.get("type") in ("buy", "sell", "deposit", "withdraw", "settings"):
+            return {"type": "error", "message": "Obchoduje iné zariadenie. Ťukni na „Obchodovať tu“."}
         if job.get("type") == "settings":
             try:
                 out = settings.save(bot, data, job)
@@ -196,6 +198,14 @@ def main(argv=None, stop=None, web=None, data_dir=None, owner=None):
     bot.on_update = lambda: web.update(bot)
     next_scan = 0
     try:
+        if view:                        # iba zobrazenie: žiadne skeny, nákupy ani predaje
+            bot.connection = "OK (online)"
+            web.view = True
+            while not stop.is_set():
+                web.update(bot)
+                stop.wait(10)
+            return 0
+        web.view = False
         show("Skenujem, prvýkrát to trvá pár minút...")
         while not (stop and stop.is_set()):
             note, pause = "", cfg["exit_check_seconds"]

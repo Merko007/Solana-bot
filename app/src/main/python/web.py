@@ -43,6 +43,7 @@ class Web:
             with open(os.path.join(os.path.dirname(page_path), "app", path[1:]), "rb") as f:
                 self.files[path] = f.read()
         self.accounts = None               # bez kont (testy) sa panel otvorí priamo
+        self.view = False
         self.changed = lambda: None        # volá sa po prihlásení a odhlásení
         with open(os.path.join(os.path.dirname(page_path), "login.html"), encoding="utf-8") as f:
             self.login_page = f.read().replace("__TOKEN__", self.token).encode("utf-8")
@@ -102,7 +103,7 @@ class Web:
                          key=lambda s: -s["score"])
         self.payload = json.dumps({
             "user": self.accounts.name(self.owner) if self.accounts else "",
-            "updated": now, "connection": bot.connection, "note": note,
+            "view": self.view, "updated": now, "connection": bot.connection, "note": note,
             "cash": st["cash"], "equity": equity, "initial": st["initial_capital"],
             "withdrawn": st.get("withdrawn", 0),
             "profit": equity + st.get("withdrawn", 0) - st["initial_capital"],
@@ -192,7 +193,7 @@ class Web:
                         raise ValueError
                 except ValueError:
                     return self.send_error(400)
-                if web.accounts and job.get("type") in ("register", "login", "logout"):
+                if web.accounts and job.get("type") == "logout":
                     out = web.accounts.job(job)
                     if out["type"] == "ok":
                         web.changed()

@@ -181,6 +181,9 @@ document.addEventListener("click",async e=>{
   location.reload();
 });
 document.addEventListener("click",e=>{
+  if(e.target.closest("#takeover")&&window.Drax&&confirm("Presunúť obchodovanie na toto zariadenie?")) Drax.takeOver();
+});
+document.addEventListener("click",e=>{
   if(!e.target.closest("#passed")) return;
   passedFirst=!passedFirst;
   try{localStorage.setItem("passedFirst",passedFirst?"1":"0");}catch(err){}
@@ -192,6 +195,7 @@ function draw(d){
   let h="";
   if(age>300) h+=`<div class="warn">Údaje sa neobnovujú. Bot možno nebeží, zavri aplikáciu a otvor ju znova.</div>`;
   if(d.connection!=="OK (online)") h+=`<div class="warn">Spojenie: ${esc(d.connection)}</div>`;
+  if(d.view) h+=`<div class="warn">Obchoduje iné tvoje zariadenie, tu účet iba vidíš.<button type="button" id="takeover">Obchodovať tu</button></div>`;
   if(d.halted) h+=`<div class="warn">Dosiahnutý denný limit straty. Dnes bez nových nákupov.</div>`;
   const app=document.getElementById("app");
   app.dataset.tab=t; app.innerHTML=h+PAGES[t](d);

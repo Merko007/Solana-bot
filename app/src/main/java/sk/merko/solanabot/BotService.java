@@ -58,6 +58,8 @@ public class BotService extends Service {
                 }
             }, "solana-bot");
             worker.start();
+            Cloud.init(this);
+            Cloud.start();
         }
         return START_STICKY;
     }
@@ -91,6 +93,7 @@ public class BotService extends Service {
 
     @Override
     public void onDestroy() {
+        Cloud.stop();
         if (Python.isStarted()) {
             Python.getInstance().getModule("android_main").callAttr("stop");
         }

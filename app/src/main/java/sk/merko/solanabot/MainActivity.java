@@ -38,9 +38,14 @@ import androidx.credentials.exceptions.CreateCredentialException;
 import androidx.credentials.exceptions.GetCredentialCancellationException;
 import androidx.credentials.exceptions.GetCredentialException;
 
-import com.chaquo.python.Python;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import com.google.firebase.FirebaseNetworkException;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
+import com.google.firebase.auth.FirebaseAuthInvalidUserException;
+import com.google.firebase.auth.FirebaseAuthUserCollisionException;
+import com.google.firebase.auth.GoogleAuthProvider;
 
 import org.json.JSONObject;
 
@@ -50,15 +55,13 @@ import java.util.concurrent.Executor;
 /** Okno s panelom bota. */
 public class MainActivity extends Activity {
     private static final String PANEL = "http://127.0.0.1:8767/";
-    // verejný identifikátor aplikácie u Googlu (nie je to heslo ani tajomstvo)
-    private static final String GOOGLE_CLIENT_ID =
-            "609464959907-7c78mkjocb37pv1db2d8oiqf2gj6blvh.apps.googleusercontent.com";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView web;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Cloud.init(this);
         web = new WebView(this);
         web.setBackgroundColor(0xFF0B0E13);
         web.getSettings().setJavaScriptEnabled(true);
@@ -117,8 +120,20 @@ public class MainActivity extends Activity {
             }
 
             @JavascriptInterface
-            public void saveLogin(String name, String password) {
-                runOnUiThread(() -> savePassword(name, password));
+            public void signIn(String email, String password, boolean create, boolean offerSave) {
+                runOnUiThread(() -> signInWithPassword(email, password, create, offerSave));
+            }
+
+            @JavascriptInterface
+            public void resetPassword(String email) {
+                runOnUiThread(() -> FirebaseAuth.getInstance().sendPasswordResetEmail(email)
+                        .addOnSuccessListener(x -> busy("Ak konto existuje, poslali sme naň e-mail."))
+                        .addOnFailureListener(MainActivity.this::failed));
+            }
+
+            @JavascriptInterface
+            public void takeOver() {
+                runOnUiThread(() -> Cloud.takeOver(() -> web.loadUrl(PANEL), MainActivity.this::failed));
             }
 
             @JavascriptInterface
@@ -187,9 +202,41 @@ public class MainActivity extends Activity {
         return "data:image/png;base64," + Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP);
     }
 
+    private static String explain(Exception error) {
+        if (error instanceof FirebaseAuthUserCollisionException) {
+            return "Konto s týmto e-mailom už existuje, prihlás sa.";
+        }
+        if (error instanceof FirebaseAuthInvalidCredentialsException
+                || error instanceof FirebaseAuthInvalidUserException) {
+            return "Nesprávny e-mail alebo heslo.";
+        }
+        if (error instanceof FirebaseNetworkException) {
+            return "Nie je pripojenie na internet.";
+        }
+        return error.getClass().getSimpleName() + ": " + error.getMessage();
+    }
+
+    private void busy(String text) {
+        web.evaluateJavascript("if(window.say)say(" + JSONObject.quote(text) + ")", null);
+    }
+
+    private void signInWithPassword(String email, String password, boolean create, boolean offerSave) {
+        FirebaseAuth auth = FirebaseAuth.getInstance();
+        (create ? auth.createUserWithEmailAndPassword(email, password)
+                : auth.signInWithEmailAndPassword(email, password))
+                .addOnSuccessListener(result -> Cloud.signedIn(result.getUser(), () -> {
+                    if (offerSave) {
+                        savePassword(email, password);      // po uložení obnoví panel
+                    } else {
+                        web.loadUrl(PANEL);
+                    }
+                }, this::failed))
+                .addOnFailureListener(this::failed);
+    }
+
     private void signInWithGoogle() {
         GetCredentialRequest request = new GetCredentialRequest.Builder()
-                .addCredentialOption(new GetSignInWithGoogleOption.Builder(GOOGLE_CLIENT_ID).build())
+                .addCredentialOption(new GetSignInWithGoogleOption.Builder(Cloud.WEB_CLIENT_ID).build())
                 .build();
         CredentialManager.create(this).getCredentialAsync(this, request, null, mainThread(),
                 new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
@@ -198,9 +245,12 @@ public class MainActivity extends Activity {
                         try {
                             GoogleIdTokenCredential google = GoogleIdTokenCredential.createFrom(
                                     response.getCredential().getData());
-                            Python.getInstance().getModule("android_main")
-                                    .callAttr("google_login", google.getId(), google.getDisplayName());
-                            web.loadUrl(PANEL);
+                            busy("Prihlasujem…");
+                            FirebaseAuth.getInstance()
+                                    .signInWithCredential(GoogleAuthProvider.getCredential(google.getIdToken(), null))
+                                    .addOnSuccessListener(result -> Cloud.signedIn(result.getUser(),
+                                            () -> web.loadUrl(PANEL), MainActivity.this::failed))
+                                    .addOnFailureListener(MainActivity.this::failed);
                         } catch (Exception error) {
                             failed(error);
                         }
@@ -220,10 +270,11 @@ public class MainActivity extends Activity {
     }
 
     private void failed(Exception error) {
-        Log.e("Drax", "Google prihlásenie", error);
+        Log.e("Drax", "prihlásenie", error);
+        busy("");
         new AlertDialog.Builder(this)
-                .setTitle("Prihlásenie cez Google zlyhalo")
-                .setMessage(error.getClass().getSimpleName() + ": " + error.getMessage())
+                .setTitle("Prihlásenie zlyhalo")
+                .setMessage(explain(error))
                 .setPositiveButton("OK", null)
                 .show();
     }
