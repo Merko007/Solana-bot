@@ -17,6 +17,7 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 /** Okno s panelom bota. */
 public class MainActivity extends Activity {
@@ -28,7 +29,6 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
-        web.setFitsSystemWindows(true);
         web.setBackgroundColor(0xFF0B0E13);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
@@ -50,7 +50,12 @@ public class MainActivity extends Activity {
                 }
             }
         });
-        setContentView(web);
+        // Android 15 kreslí pod systémové lišty; rám panel odsadí
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(0xFF0B0E13);
+        frame.setFitsSystemWindows(true);
+        frame.addView(web);
+        setContentView(frame);
 
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
