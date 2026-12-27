@@ -27,6 +27,13 @@ class Accounts:
         except OSError:
             uid = ""
         self._current = uid if any(u["id"] == uid for u in self.users) else None
+        self.last_path = os.path.join(root, "bot.txt")      # pre ktoré konto bot obchoduje
+        try:
+            with open(self.last_path, encoding="utf-8") as f:
+                last = f.read().strip()
+        except OSError:
+            last = ""
+        self._last = last if any(u["id"] == last for u in self.users) else self._current
 
     @staticmethod
     def _hash(password, salt):
@@ -35,8 +42,18 @@ class Accounts:
     def current(self):
         return self._current
 
-    def name(self):
-        return next((u["name"] for u in self.users if u["id"] == self._current), "")
+    def active(self):
+        """Konto, pre ktoré beží bot: prihlásené, po odhlásení naposledy prihlásené."""
+        return self._current or self._last
+
+    def forget(self):
+        self._enter(None)
+        self._last = None
+        _write_atomic(self.last_path, "")
+
+    def name(self, uid=None):
+        uid = uid or self._current
+        return next((u["name"] for u in self.users if u["id"] == uid), "")
 
     def folder(self, uid):
         path = os.path.join(self.root, "users", uid)
@@ -48,6 +65,9 @@ class Accounts:
 
     def _enter(self, uid):
         _write_atomic(self.session, uid or "")
+        if uid:
+            _write_atomic(self.last_path, uid)
+            self._last = uid
         self._current = uid
 
     def register(self, name, password):

@@ -76,7 +76,7 @@ public class BotService extends Service {
                 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         Notification notification = builder
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
-                .setContentTitle("Drax beží (simulácia)")
+                .setContentTitle("Drax beží")
                 .setContentText("Ťukni pre panel")
                 .setContentIntent(open)
                 .addAction(new Notification.Action.Builder(null, "Zastaviť", stop).build())

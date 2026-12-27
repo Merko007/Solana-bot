@@ -8,13 +8,15 @@ h1{font-size:64px;font-weight:900;letter-spacing:8px;text-align:center;backgroun
 p{color:#93a0b4;text-align:center;font-size:13px;margin-top:6px}
 input,button{width:100%;font:inherit;padding:13px;border-radius:12px;border:1px solid #262d3a;margin-top:12px;background:#151a23;color:#eef1f6}
 button{background:#3987e5;color:#fff;font-weight:700}button.second{background:#0b0e13}#google{background:#fff;color:#1f1f1f;border:0}
+.logo{display:block;width:96px;height:96px;margin:0 auto 12px;border-radius:22px;border:1px solid #262d3a}
+#google img{width:20px;height:20px;vertical-align:-4px;margin-right:10px}
 #msg{color:#f0716b;min-height:22px;margin-top:12px;font-size:14px}
 </style></head><body>
-<h1>DRAX</h1><p>iba simulácia · žiadne skutočné peniaze</p>
+<img class="logo" src="/icon-192.png" alt=""><h1>DRAX</h1><p>DEMO</p>
 <form id="f" style="margin-top:28px">
-<input id="name" placeholder="Meno" autocomplete="username" maxlength="20" required>
-<input id="password" type="password" placeholder="Heslo (aspoň 4 znaky)" autocomplete="current-password" required>
-<input id="again" type="password" placeholder="Zopakuj heslo" autocomplete="new-password" hidden>
+<input id="name" placeholder="Meno" autocomplete="off" maxlength="20" required>
+<input id="password" type="password" placeholder="Heslo (aspoň 4 znaky)" autocomplete="off" required>
+<input id="again" type="password" placeholder="Zopakuj heslo" autocomplete="off" hidden>
 <button id="go">Prihlásiť sa</button>
 <button id="switch" type="button" class="second">Vytvoriť nové konto</button>
 </form>
@@ -23,7 +25,14 @@ button{background:#3987e5;color:#fff;font-weight:700}button.second{background:#0
 <p>Konto je uložené iba v tomto telefóne. Zabudnuté heslo sa nedá obnoviť, preto nepoužívaj heslo od e-mailu ani od banky.</p>
 <script>
 const $=id=>document.getElementById(id);
-if(window.Drax){$("google").hidden=false;$("google").onclick=()=>{$("msg").textContent="";Drax.google();};}
+if(window.Drax){
+  $("google").hidden=false;$("google").onclick=()=>{$("msg").textContent="";Drax.google();};
+  const logo=Drax.googleLogo();      // oficiálny obrázok z knižnice od Googlu
+  if(logo){const i=document.createElement("img");i.src=logo;i.alt="";$("google").prepend(i);}
+  $("name").addEventListener("focus",()=>Drax.savedLogin(),{once:true});
+}
+// volá aplikácia po výbere uloženého hesla
+function fill(name,password){$("name").value=name;$("password").value=password;if(!create)$("f").requestSubmit();}
 let create=false;
 $("switch").onclick=()=>{create=!create;$("again").hidden=!create;$("again").required=create;$("msg").textContent="";
   $("go").textContent=create?"Vytvoriť konto":"Prihlásiť sa";$("switch").textContent=create?"Už mám konto":"Vytvoriť nové konto";};
@@ -35,7 +44,9 @@ $("f").onsubmit=async e=>{
     const r=await fetch("/akcia",{method:"POST",headers:{"Content-Type":"application/json","X-Token":"__TOKEN__"},
       body:JSON.stringify({type:create?"register":"login",name:$("name").value,password:$("password").value})});
     const out=await r.json();
-    if(out.type==="ok"){location.reload();return;}
+    if(out.type==="ok"){
+      if(window.Drax&&create){Drax.saveLogin($("name").value.trim(),$("password").value);return;}   // aplikácia potom obnoví stránku
+      location.reload();return;}
     $("msg").textContent=out.message;
   }catch(err){$("msg").textContent="Bot neodpovedá, skús znova.";}
   $("go").disabled=false;

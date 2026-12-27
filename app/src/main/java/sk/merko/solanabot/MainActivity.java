@@ -5,6 +5,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -12,6 +14,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.util.Base64;
+import android.view.View;
+import android.webkit.JsResult;
 import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -21,10 +26,15 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
+import androidx.credentials.CreateCredentialResponse;
+import androidx.credentials.CreatePasswordRequest;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
 import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.GetPasswordOption;
+import androidx.credentials.PasswordCredential;
+import androidx.credentials.exceptions.CreateCredentialException;
 import androidx.credentials.exceptions.GetCredentialCancellationException;
 import androidx.credentials.exceptions.GetCredentialException;
 
@@ -32,6 +42,9 @@ import com.chaquo.python.Python;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
 import java.util.concurrent.Executor;
 
 /** Okno s panelom bota. */
@@ -50,7 +63,25 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(0xFF0B0E13);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
-        web.setWebChromeClient(new WebChromeClient());   // potvrdzovacie okná (kúpiť, predať)
+        // potvrdzovacie okná s názvom a logom aplikácie namiesto adresy 127.0.0.1
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(MainActivity.this)
+                        .setIcon(R.drawable.icon)
+                        .setTitle("Drax")
+                        .setMessage(message)
+                        .setPositiveButton("OK", (d, w) -> result.confirm())
+                        .setNegativeButton("Zrušiť", (d, w) -> result.cancel())
+                        .setOnCancelListener(d -> result.cancel())
+                        .show();
+                return true;
+            }
+        });
+        // bez automatického dopĺňania stránky, ktoré by ponúkalo heslo pre 127.0.0.1
+        if (Build.VERSION.SDK_INT >= 26) {
+            web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        }
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -79,6 +110,21 @@ public class MainActivity extends Activity {
             public void google() {
                 runOnUiThread(MainActivity.this::signInWithGoogle);
             }
+
+            @JavascriptInterface
+            public String googleLogo() {
+                return MainActivity.this.googleLogo();
+            }
+
+            @JavascriptInterface
+            public void saveLogin(String name, String password) {
+                runOnUiThread(() -> savePassword(name, password));
+            }
+
+            @JavascriptInterface
+            public void savedLogin() {
+                runOnUiThread(MainActivity.this::offerPassword);
+            }
         }, "Drax");
         setContentView(frame);
 
@@ -88,6 +134,57 @@ public class MainActivity extends Activity {
         }
         askForBattery();
         web.loadUrl(PANEL);
+    }
+
+    /** Heslo sa uloží pod aplikáciou Drax, takže telefón pri ňom ukáže jej názov a logo. */
+    private void savePassword(String name, String password) {
+        CredentialManager.create(this).createCredentialAsync(this,
+                new CreatePasswordRequest(name, password), null, mainThread(),
+                new CredentialManagerCallback<CreateCredentialResponse, CreateCredentialException>() {
+                    @Override
+                    public void onResult(CreateCredentialResponse response) {
+                        web.loadUrl(PANEL);
+                    }
+
+                    @Override
+                    public void onError(CreateCredentialException error) {
+                        web.loadUrl(PANEL);      // uloženie hesla je dobrovoľné
+                    }
+                });
+    }
+
+    private void offerPassword() {
+        GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(new GetPasswordOption())
+                .build();
+        CredentialManager.create(this).getCredentialAsync(this, request, null, mainThread(),
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse response) {
+                        if (response.getCredential() instanceof PasswordCredential) {
+                            PasswordCredential saved = (PasswordCredential) response.getCredential();
+                            web.evaluateJavascript("fill(" + JSONObject.quote(saved.getId()) + ","
+                                    + JSONObject.quote(saved.getPassword()) + ")", null);
+                        }
+                    }
+
+                    @Override
+                    public void onError(GetCredentialException error) {
+                        Log.i("Drax", "Uložené heslo: " + error.getMessage());
+                    }
+                });
+    }
+
+    /** Logo Google z oficiálnej knižnice play-services-base, ako obrázok pre stránku. */
+    private String googleLogo() {
+        int id = getResources().getIdentifier("googleg_standard_color_18", "drawable", getPackageName());
+        Bitmap logo = id == 0 ? null : BitmapFactory.decodeResource(getResources(), id);
+        if (logo == null) {
+            return "";
+        }
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        logo.compress(Bitmap.CompressFormat.PNG, 100, png);
+        return "data:image/png;base64," + Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP);
     }
 
     private void signInWithGoogle() {

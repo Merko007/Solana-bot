@@ -129,7 +129,7 @@ def buy(bot, pool, amount):
         bot.update_day()
         bot.add_position(p, amount, fx, cfg["stop_min"], manual=True)
     bot.load_chart(pool)
-    return {"type": "buy", "message": "Kúpené (simulácia): %s za %.2f €. Predám sám." % (p["name"], amount)}
+    return {"type": "buy", "message": "Kúpené: %s za %.2f €. Predám sám." % (p["name"], amount)}
 
 
 def sell(bot, pool):
@@ -143,7 +143,7 @@ def sell(bot, pool):
             raise ApiError("Cena nie je dostupná, nepredané.")
         bot.close_position(pool, d["price"] / p["fx"] * (1 - bot.cfg["slippage"]), "predal si ručne")
         trade = bot.state["trades"][-1]
-    return {"type": "sell", "message": "Predané (simulácia): %s, výsledok %+.2f €." % (trade["pair"], trade["pnl"])}
+    return {"type": "sell", "message": "Predané: %s, výsledok %+.2f €." % (trade["pair"], trade["pnl"])}
 
 
 def virtual_money(bot, amount, direction):
@@ -169,7 +169,7 @@ def virtual_money(bot, amount, direction):
                 s["withdrawn"] = s.get("withdrawn", 0) + amount
         bot.commit(mutate)
     word = "Pridané" if direction > 0 else "Vybrané"
-    return {"type": "money", "message": "%s (simulácia): %.2f €." % (word, amount)}
+    return {"type": "money", "message": "%s: %.2f €." % (word, amount)}
 
 
 def handle(bot, job):

@@ -12,7 +12,7 @@
 body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif;max-width:640px;margin:auto;
 padding:0 16px calc(84px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;justify-content:space-between;align-items:center;padding:12px 0 8px}
-header h1{font-size:18px;display:inline}header small{display:inline;color:var(--mute);font-size:12px;margin-left:8px}
+header h1{font-size:18px;display:inline}header small{display:inline;color:var(--mute);font-size:12px;margin-left:8px}header small.demo{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:11px}
 .brand{display:block;width:max-content;font-size:40px;line-height:1.1;font-weight:900;letter-spacing:6px;background:linear-gradient(90deg,#3987e5,#2ecc71);-webkit-background-clip:text;background-clip:text;color:transparent}
 h2{font-size:14px;margin-bottom:10px}
 .icon{width:44px;height:44px;flex:none;margin:0;padding:10px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--text)}
@@ -56,7 +56,7 @@ main>.warn,main>.hero,main>.tiles,main>p,main[data-tab=mince]>.card,main[data-ta
 main>.tiles{grid-template-columns:repeat(4,1fr)}
 }
 </style></head><body>
-<header><div><strong class="brand">DRAX</strong><h1 id="title">Hlavné</h1><small>iba simulácia</small></div>
+<header><div><strong class="brand">DRAX</strong><h1 id="title">Hlavné</h1><small class="demo">DEMO</small></div>
 <button class="icon" id="open" aria-label="Vyhľadať mincu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button></header>
 <main id="app"><p class="mute">Načítavam…</p></main>
 <div id="sheet" hidden><div>
@@ -162,8 +162,8 @@ uzivatel(d){
   const closed=Object.values(d.stats).reduce((a,x)=>a+x.pnl,0);
   const money=x=>`<b class="${cls(x)}">${sign(x)}</b>`;
   return `<div class="card"><h2>Konto</h2>${table([tr("Prihlásený",`<b>${esc(d.user)}</b>`)],"")}<button type="button" id="logout" class="second">Odhlásiť sa</button></div>
-  <div class="card"><h2>Simulovaný účet</h2>${table([tr("Získané celkom",money(d.profit)+` <span class="mute">(${(d.profit/d.initial*100).toFixed(2)} %)</span>`),tr("z uzavretých obchodov",money(closed)),tr("z otvorených pozícií",money(d.profit-closed)),tr("Vložené spolu",eur(d.initial)),tr("Vybrané spolu",eur(d.withdrawn)),tr("Hodnota teraz",eur(d.equity)),tr("Voľná hotovosť",eur(d.cash)),tr("Uzavreté obchody",d.tradeCount)],"")}</div>
-  <div class="card"><h2>Virtuálne peniaze</h2><p class="mute">Iba simulácia. Banka ani peňaženka nie sú pripojené.</p>
+  <div class="card"><h2>Účet</h2>${table([tr("Získané celkom",money(d.profit)+` <span class="mute">(${(d.profit/d.initial*100).toFixed(2)} %)</span>`),tr("z uzavretých obchodov",money(closed)),tr("z otvorených pozícií",money(d.profit-closed)),tr("Vložené spolu",eur(d.initial)),tr("Vybrané spolu",eur(d.withdrawn)),tr("Hodnota teraz",eur(d.equity)),tr("Voľná hotovosť",eur(d.cash)),tr("Uzavreté obchody",d.tradeCount)],"")}</div>
+  <div class="card"><h2>Virtuálne peniaze</h2>
   <form id="money"><input name="amount" inputmode="decimal" placeholder="Suma v €"><button value="deposit">Pridať virtuálne peniaze</button><button value="withdraw" class="second">Vybrať virtuálne peniaze</button></form><p id="moneyinfo" class="mute">${esc(moneyText)}</p></div>
   <div class="card"><h2>Nastavenia bota</h2><form id="settings">
   ${field("size","Suma na mincu","% účtu")}${field("risk","Riziko na obchod","%")}${field("daily","Denný limit straty","%")}${field("target","Cieľ","%")}${field("trail","Predaj pri poklese","%")}${field("lock","Po zisku 1 pri poklese","%")}${field("max","Najviac pozícií","ks")}
@@ -176,7 +176,7 @@ uzivatel(d){
 let dirty=false, savedText="", moneyText="", passedFirst=false;
 try{passedFirst=localStorage.getItem("passedFirst")==="1";}catch(e){}
 document.addEventListener("click",async e=>{
-  if(!e.target.closest("#logout")||!confirm("Odhlásiť sa? Kým nikto nie je prihlásený, bot neobchoduje.")) return;
+  if(!e.target.closest("#logout")||!confirm("Odhlásiť sa? Bot bude na tomto účte obchodovať ďalej.")) return;
   await fetch("/akcia",{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify({type:"logout"})});
   location.reload();
 });

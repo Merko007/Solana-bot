@@ -101,7 +101,7 @@ class Web:
                            "past": s.get("past"), "why": s.get("why")} for k, s in bot.signals.items()),
                          key=lambda s: -s["score"])
         self.payload = json.dumps({
-            "user": self.accounts.name() if self.accounts else "",
+            "user": self.accounts.name(self.owner) if self.accounts else "",
             "updated": now, "connection": bot.connection, "note": note,
             "cash": st["cash"], "equity": equity, "initial": st["initial_capital"],
             "withdrawn": st.get("withdrawn", 0),

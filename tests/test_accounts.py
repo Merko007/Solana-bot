@@ -64,7 +64,10 @@ class AccountsTest(unittest.TestCase):
         self.assertEqual(wait(lambda: state().get("user")), "Peter")
         self.assertEqual(post({"type": "deposit", "amount": 100})["type"], "money")
         post({"type": "logout"})
-        self.assertEqual(state(), {})
+        self.assertEqual(state(), {})                            # údaje sú skryté
+        time.sleep(0.5)
+        self.assertFalse(android_main._switch.is_set())          # ale bot beží ďalej
+        self.assertEqual(android_main._running, "u1")
         self.assertIn("Vytvoriť nové konto", get("/"))
         self.assertEqual(post({"type": "deposit", "amount": 100})["type"], "error")
 
@@ -106,6 +109,10 @@ class AccountsTest(unittest.TestCase):
             accounts.register("Eva", "heslo2")
             self.assertEqual(os.listdir(accounts.folder(accounts.current())), [])
             self.assertEqual(Accounts(root).name(), "Eva")     # prihlásenie prežije reštart
+            accounts.logout()
+            again = Accounts(root)
+            self.assertIsNone(again.current())
+            self.assertEqual(again.name(again.active()), "Eva")   # bot po reštarte beží ďalej
 
 
 if __name__ == "__main__":

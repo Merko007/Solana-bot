@@ -40,7 +40,7 @@ function show(r){
     <div class="ranges">${Object.keys(r.history).map(k=>`<button type="button" data-k="${k}">${k}</button>`).join("")}</div><div id="chart"></div>
     <p class="mute">Áno neznamená istý zisk. Nákup a predaj 50 € stojí asi ${eur(r.cost50)}.</p>
     <input id="amount" inputmode="decimal" placeholder="Suma v € (máš ${eur(r.cash)})">
-    <button id="buy">Kúpiť (simulácia)</button>`;
+    <button id="buy">Kúpiť</button>`;
   box("amount").value=typed;
   const tabs=out.querySelectorAll(".ranges button");
   const pick=k=>{
@@ -97,7 +97,7 @@ box("close").onclick=closeSheet;
 addEventListener("hashchange",closeSheet);
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-sell]");
-  if(!b||!confirm(`Predať ${b.dataset.name} za aktuálnu cenu? (simulácia)`)) return;
+  if(!b||!confirm(`Predať ${b.dataset.name} za aktuálnu cenu?`)) return;
   openSheet();
   send({type:"sell",pool:b.dataset.sell});
 });

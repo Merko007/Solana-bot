@@ -1,4 +1,4 @@
-"""Vstupný bod pre Android: panel beží stále, bot beží pre práve prihlásené konto."""
+"""Vstupný bod pre Android: panel beží stále, bot beží pre prihlásené, inak naposledy použité konto."""
 import logging
 import os
 import threading
@@ -7,13 +7,19 @@ PORT = 8767                   # nie 8766: tam môže bežať starý bot z Termux
 _quit = threading.Event()      # koniec celej služby
 _switch = threading.Event()    # prihlásenie, odhlásenie alebo koniec
 _accounts = None
+_running = None                # konto, pre ktoré práve beží bot
+
+
+def _changed():
+    if _accounts.active() != _running:     # odhlásenie bota nezastaví
+        _switch.set()
 
 
 def google_login(email, name):
     if _accounts is None:
         raise RuntimeError("Bot sa ešte spúšťa.")
     _accounts.google(email, name)
-    _switch.set()
+    _changed()
 
 
 def run(data_dir):
@@ -22,16 +28,16 @@ def run(data_dir):
     from web import Web
     _quit.clear()
     _switch.clear()
-    global _accounts
+    global _accounts, _running
     accounts = _accounts = Accounts(data_dir)
     web = Web(os.path.join(main.ROOT, "panel.html"), data_dir, port=PORT)
     web.accounts = accounts
-    web.changed = _switch.set
+    web.changed = _changed
     web.start()
     try:
         while not _quit.is_set():
             _switch.clear()
-            uid = accounts.current()
+            uid = _running = accounts.active()
             if not uid:
                 _switch.wait(1)
                 continue
@@ -40,7 +46,7 @@ def run(data_dir):
                 logging.root.removeHandler(handler)
                 handler.close()
             if code:                                      # poškodený stav: neobchodovať, dať sa odhlásiť
-                accounts.logout()
+                accounts.forget()
     finally:
         web.server.shutdown()
         web.server.server_close()
