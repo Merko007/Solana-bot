@@ -77,14 +77,35 @@ def wifi_address():
         return "IP-telefónu"
 
 
-def main(argv=None, stop=None):
+class Cancelled(BaseException):
+    """Odhlásenie počas skenu: okamžite opustí aj dlhé čakanie na údaje."""
+
+
+def cancellable_client(stop):
+    client = Client()
+    get, pause = client.transport, client.sleep
+
+    def transport(url, timeout):
+        if stop.is_set():
+            raise Cancelled
+        return get(url, timeout)
+
+    def sleep(seconds):
+        if stop.wait(seconds) if pause is time.sleep else pause(seconds):
+            raise Cancelled
+
+    client.transport, client.sleep = transport, sleep
+    return client
+
+
+def main(argv=None, stop=None, web=None, data_dir=None, owner=None):
     ap = argparse.ArgumentParser()
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--check", action="store_true")
     group.add_argument("--status", action="store_true")
     ap.add_argument("--wifi", action="store_true", help="panel aj pre PC v tej istej Wi-Fi")
     args = ap.parse_args(argv)
-    cfg, client = load_config(), Client()
+    cfg, client = load_config(), cancellable_client(stop) if stop else Client()
 
     if args.check:
         ok = True
@@ -106,7 +127,7 @@ def main(argv=None, stop=None):
         print("PRIPOJENIE OK" if ok else "Pripojenie zlyhalo")
         return 0 if ok else 1
 
-    data = os.environ.get("BOT_DATA") or os.path.join(ROOT, "data")
+    data = data_dir or os.environ.get("BOT_DATA") or os.path.join(ROOT, "data")
     try:
         store = Store(data, cfg["initial_capital"])
         if args.status:
@@ -130,12 +151,17 @@ def main(argv=None, stop=None):
         print(e)
         return 2
 
-    web = Web(os.path.join(ROOT, "panel.html"), data, port=8766)
-    try:
-        pin = wifi_pin(data) if args.wifi else None
-        address = web.start(pin)
-    except OSError:
-        address = "nebeží (obsadený port)"
+    shared = web is not None            # server patrí aplikácii, nie tomuto sedeniu
+    if shared:
+        web.use(data, owner)
+        pin, address = None, "http://127.0.0.1:%d" % web.port
+    else:
+        web = Web(os.path.join(ROOT, "panel.html"), data, port=8766)
+        try:
+            pin = wifi_pin(data) if args.wifi else None
+            address = web.start(pin)
+        except OSError:
+            address = "nebeží (obsadený port)"
 
     def show(note=""):
         web.update(bot, note)
@@ -149,6 +175,12 @@ def main(argv=None, stop=None):
 
     def handle(job):
         client.urgent()
+        try:
+            return act(job)
+        except Cancelled:
+            return {"type": "error", "message": "Konto sa práve odhlásilo."}
+
+    def act(job):
         if job.get("type") == "settings":
             try:
                 out = settings.save(bot, data, job)
@@ -185,12 +217,15 @@ def main(argv=None, stop=None):
                 stop.wait(pause)
             else:
                 time.sleep(pause)
+    except Cancelled:
+        return 0
     except KeyboardInterrupt:
         print("\nBot zastavený, stav je uložený.")
         return 0
     finally:
         if stop:
-            if getattr(web, "server", None):
+            web.handler = lambda job: {"type": "error", "message": "Bot sa ešte spúšťa."}
+            if not shared and getattr(web, "server", None):
                 web.server.shutdown()
                 web.server.server_close()
             lock.close()

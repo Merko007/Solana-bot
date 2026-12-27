@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="sk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Drax</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#0b0e13;color:#eef1f6;font:16px/1.5 system-ui,sans-serif;max-width:420px;margin:auto;padding:48px 20px}
+h1{font-size:64px;font-weight:900;letter-spacing:8px;text-align:center;background:linear-gradient(90deg,#3987e5,#2ecc71);-webkit-background-clip:text;background-clip:text;color:transparent}
+p{color:#93a0b4;text-align:center;font-size:13px;margin-top:6px}
+input,button{width:100%;font:inherit;padding:13px;border-radius:12px;border:1px solid #262d3a;margin-top:12px;background:#151a23;color:#eef1f6}
+button{background:#3987e5;color:#fff;font-weight:700}button.second{background:#0b0e13}
+#msg{color:#f0716b;min-height:22px;margin-top:12px;font-size:14px}
+</style></head><body>
+<h1>DRAX</h1><p>iba simulácia · žiadne skutočné peniaze</p>
+<form id="f" style="margin-top:28px">
+<input id="name" placeholder="Meno" autocomplete="username" maxlength="20" required>
+<input id="password" type="password" placeholder="Heslo (aspoň 4 znaky)" autocomplete="current-password" required>
+<input id="again" type="password" placeholder="Zopakuj heslo" autocomplete="new-password" hidden>
+<button id="go">Prihlásiť sa</button>
+<button id="switch" type="button" class="second">Vytvoriť nové konto</button>
+</form>
+<div id="msg" role="alert"></div>
+<p>Konto je uložené iba v tomto telefóne. Zabudnuté heslo sa nedá obnoviť, preto nepoužívaj heslo od e-mailu ani od banky.</p>
+<script>
+const $=id=>document.getElementById(id);
+let create=false;
+$("switch").onclick=()=>{create=!create;$("again").hidden=!create;$("again").required=create;$("msg").textContent="";
+  $("go").textContent=create?"Vytvoriť konto":"Prihlásiť sa";$("switch").textContent=create?"Už mám konto":"Vytvoriť nové konto";};
+$("f").onsubmit=async e=>{
+  e.preventDefault();
+  if(create&&$("password").value!==$("again").value){$("msg").textContent="Heslá sa nezhodujú.";return;}
+  $("go").disabled=true;
+  try{
+    const r=await fetch("/akcia",{method:"POST",headers:{"Content-Type":"application/json","X-Token":"__TOKEN__"},
+      body:JSON.stringify({type:create?"register":"login",name:$("name").value,password:$("password").value})});
+    const out=await r.json();
+    if(out.type==="ok"){location.reload();return;}
+    $("msg").textContent=out.message;
+  }catch(err){$("msg").textContent="Bot neodpovedá, skús znova.";}
+  $("go").disabled=false;
+};
+</script></body></html>

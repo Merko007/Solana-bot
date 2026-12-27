@@ -42,6 +42,15 @@ class Web:
         for path in APP_FILES:
             with open(os.path.join(os.path.dirname(page_path), "app", path[1:]), "rb") as f:
                 self.files[path] = f.read()
+        self.accounts = None               # bez kont (testy) sa panel otvorí priamo
+        self.changed = lambda: None        # volá sa po prihlásení a odhlásení
+        with open(os.path.join(os.path.dirname(page_path), "login.html"), encoding="utf-8") as f:
+            self.login_page = f.read().replace("__TOKEN__", self.token).encode("utf-8")
+        self.use(data_dir)
+
+    def use(self, data_dir, owner=None):
+        """Prepne na údaje konkrétneho konta."""
+        self.owner = owner
         self.history_path = os.path.join(data_dir, "history.csv")
         self.history = []
         try:
@@ -92,6 +101,7 @@ class Web:
                            "past": s.get("past"), "why": s.get("why")} for k, s in bot.signals.items()),
                          key=lambda s: -s["score"])
         self.payload = json.dumps({
+            "user": self.accounts.name() if self.accounts else "",
             "updated": now, "connection": bot.connection, "note": note,
             "cash": st["cash"], "equity": equity, "initial": st["initial_capital"],
             "withdrawn": st.get("withdrawn", 0),
@@ -150,12 +160,14 @@ class Web:
             def do_GET(self):
                 if not self.guard():
                     return
+                logged = not web.accounts or web.accounts.current()
                 if self.path == "/":
-                    body, kind = web.page, "text/html; charset=utf-8"
+                    body, kind = web.page if logged else web.login_page, "text/html; charset=utf-8"
                 elif self.path in APP_FILES:
                     body, kind = web.files[self.path], APP_FILES[self.path]
                 elif self.path == "/stav":
-                    body, kind = web.payload, "application/json"
+                    ready = not web.accounts or (logged and web.owner == logged)
+                    body, kind = web.payload if ready else b"{}", "application/json"
                 else:
                     return self.send_error(404)
                 self.send_response(200)
@@ -180,7 +192,15 @@ class Web:
                         raise ValueError
                 except ValueError:
                     return self.send_error(400)
-                body = json.dumps(web.handler(job)).encode("utf-8")
+                if web.accounts and job.get("type") in ("register", "login", "logout"):
+                    out = web.accounts.job(job)
+                    if out["type"] == "ok":
+                        web.changed()
+                elif web.accounts and (not web.accounts.current() or web.owner != web.accounts.current()):
+                    out = {"type": "error", "message": "Bot sa ešte spúšťa."}
+                else:
+                    out = web.handler(job)
+                body = json.dumps(out).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))

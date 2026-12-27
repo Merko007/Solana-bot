@@ -1,17 +1,41 @@
-"""Vstupný bod pre Android: nastaví priečinok s údajmi a beží bota vo vlákne služby."""
+"""Vstupný bod pre Android: panel beží stále, bot beží pre práve prihlásené konto."""
+import logging
 import os
 import threading
 
-_stop = threading.Event()
+_quit = threading.Event()      # koniec celej služby
+_switch = threading.Event()    # prihlásenie, odhlásenie alebo koniec
 
 
 def run(data_dir):
-    os.makedirs(data_dir, exist_ok=True)
-    os.environ["BOT_DATA"] = data_dir
     import main
-    _stop.clear()
-    return main.main([], stop=_stop)
+    from accounts import Accounts
+    from web import Web
+    _quit.clear()
+    _switch.clear()
+    accounts = Accounts(data_dir)
+    web = Web(os.path.join(main.ROOT, "panel.html"), data_dir, port=8766)
+    web.accounts = accounts
+    web.changed = _switch.set
+    web.start()
+    try:
+        while not _quit.is_set():
+            _switch.clear()
+            uid = accounts.current()
+            if not uid:
+                _switch.wait(1)
+                continue
+            code = main.main([], stop=_switch, web=web, data_dir=accounts.folder(uid), owner=uid)
+            for handler in logging.root.handlers[:]:      # ďalšie konto píše do vlastného záznamu
+                logging.root.removeHandler(handler)
+                handler.close()
+            if code:                                      # poškodený stav: neobchodovať, dať sa odhlásiť
+                accounts.logout()
+    finally:
+        web.server.shutdown()
+        web.server.server_close()
 
 
 def stop():
-    _stop.set()
+    _quit.set()
+    _switch.set()
