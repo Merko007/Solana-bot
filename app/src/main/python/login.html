@@ -32,7 +32,8 @@ if(window.Drax){
   $("name").addEventListener("focus",()=>Drax.savedLogin(),{once:true});
 }
 // volá aplikácia po výbere uloženého hesla
-function fill(name,password){$("name").value=name;$("password").value=password;if(!create)$("f").requestSubmit();}
+let saved=false;
+function fill(name,password){saved=true;$("name").value=name;$("password").value=password;if(!create)$("f").requestSubmit();}
 let create=false;
 $("switch").onclick=()=>{create=!create;$("again").hidden=!create;$("again").required=create;$("msg").textContent="";
   $("go").textContent=create?"Vytvoriť konto":"Prihlásiť sa";$("switch").textContent=create?"Už mám konto":"Vytvoriť nové konto";};
@@ -45,7 +46,7 @@ $("f").onsubmit=async e=>{
       body:JSON.stringify({type:create?"register":"login",name:$("name").value,password:$("password").value})});
     const out=await r.json();
     if(out.type==="ok"){
-      if(window.Drax&&create){Drax.saveLogin($("name").value.trim(),$("password").value);return;}   // aplikácia potom obnoví stránku
+      if(window.Drax&&!saved){Drax.saveLogin($("name").value.trim(),$("password").value);return;}   // aplikácia potom obnoví stránku
       location.reload();return;}
     $("msg").textContent=out.message;
   }catch(err){$("msg").textContent="Bot neodpovedá, skús znova.";}
