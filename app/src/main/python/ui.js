@@ -1,0 +1,109 @@
+const TOKEN="__TOKEN__";
+let latest=0, chosen=null, timer=null;
+const box=id=>document.getElementById(id);
+const pct=x=>`<b class="${cls(x)}">${x>=0?"+":""}${x.toFixed(1)} %</b>`;
+async function send(job,quiet){
+  const mine=++latest;
+  if(!quiet) box("result").innerHTML='<p class="mute">Pracujem…</p>';
+  try{
+    const r=await fetch("/akcia",{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify(job)});
+    if(!r.ok) throw 0;
+    const out=await r.json();
+    if(mine!==latest) return;
+    if(job.type==="eval"&&!job.quick&&out.type==="error"){
+      box("more").textContent="Graf sa nepodarilo doplniť: "+out.message; return;
+    }
+    show(out);
+    if(out.type==="buy"||out.type==="sell") load();
+    if(out.type==="eval"&&out.quick) send({type:"eval",pool:out.pool},true);
+  }catch(e){if(mine===latest) box("result").innerHTML='<p class="down">Bot neodpovedá. Obnov stránku.</p>';}
+}
+const usd=x=>"$"+Math.round(x).toLocaleString("sk-SK");
+function show(r){
+  const out=box("result");
+  if(r.type==="error"){out.innerHTML=`<p class="down">${esc(r.message)}</p>`;return;}
+  if(r.type==="buy"||r.type==="sell"){out.innerHTML=`<p class="up">${esc(r.message)}</p>`;return;}
+  if(r.type==="search"){
+    out.innerHTML='<p class="mute">Vyber správnu mincu. Rovnaký názov môžu mať aj podvodné kópie.</p>'+
+      r.matches.map((m,i)=>`<button class="pick" data-i="${i}"><b>${esc(m.name)}</b> / ${esc(m.quote)} ${pct(m.change_h24)}<span class="mute"> za 24 h</span><br>$${num(m.price)} · 1 h ${pct(m.change_h1)}${m.own===null?"":" · tvoja pozícia "+pct(m.own)}<br><span class="mute">likvidita ${usd(m.liquidity)} · objem ${usd(m.volume)}<br>adresa ${esc(m.mint.slice(0,6))}…${esc(m.mint.slice(-4))}</span></button>`).join("");
+    out.querySelectorAll(".pick").forEach(b=>b.onclick=()=>send({type:"eval",quick:true,pool:r.matches[b.dataset.i].pool}));
+    return;
+  }
+  const typed=box("amount")&&chosen&&chosen.pool===r.pool?box("amount").value:"";
+  chosen=r;
+  out.innerHTML=`<h2 class="${r.yes?"up":"down"}">${esc(r.name)}: ${r.yes?"ÁNO, spĺňa pravidlá":"NIE, neodporúčam"}${r.quick?" (predbežne)":""}</h2>
+    <p class="mute" id="more">${r.quick?"Dopĺňam graf a kontrolu tokenu…":""}</p>
+    <p>$${num(r.usd)} · 1 h ${pct(r.change1)} · 24 h ${pct(r.change)}${r.own===null?"":"<br>Tvoja pozícia: "+pct(r.own)}</p>
+    <p class="mute">likvidita ${usd(r.liquidity)}</p>
+    ${r.pro.map(t=>`<p class="up">✓ ${esc(t)}</p>`).join("")}${r.con.map(t=>`<p class="down">✗ ${esc(t)}</p>`).join("")}
+    ${r.own===null?"":`<button type="button" class="sell" data-sell="${esc(r.pool)}" data-name="${esc(r.name)}">Predať, čo mám</button>`}
+    <div class="ranges">${Object.keys(r.history).map(k=>`<button type="button" data-k="${k}">${k}</button>`).join("")}</div><div id="chart"></div>
+    <p class="mute">Áno neznamená istý zisk. Nákup a predaj 50 € stojí asi ${eur(r.cost50)}.</p>
+    <input id="amount" inputmode="decimal" placeholder="Suma v € (máš ${eur(r.cash)})">
+    <button id="buy">Kúpiť (simulácia)</button>`;
+  box("amount").value=typed;
+  const tabs=out.querySelectorAll(".ranges button");
+  const pick=k=>{
+    const pts=r.history[k];
+    tabs.forEach(b=>b.classList.toggle("on",b.dataset.k===k));
+    const move=pts.length>1?(pts[pts.length-1][1]/pts[0][1]-1)*100:null;
+    box("chart").innerHTML=line(pts,"var(--c1)",[])+(move===null?"":`<p class="mute">Zmena v grafe: <span class="${cls(move)}">${move>=0?"+":""}${move.toFixed(1)} %</span> · od ${when(pts[0][0])}</p>`);
+  };
+  tabs.forEach(b=>b.onclick=()=>pick(b.dataset.k)); if(tabs.length) pick("24 h");
+  box("buy").onclick=()=>{
+    const a=box("amount").value.trim().replace(",",".");
+    if(!(Number(a)>=1)){box("amount").placeholder="Zadaj sumu aspoň 1 €";box("amount").value="";return;}
+    if(confirm(`Kúpiť ${chosen.name} za ${a} €?`+(chosen.yes?"":" Bot to neodporúča."))) send({type:"buy",pool:chosen.pool,amount:a});
+  };
+}
+box("app").addEventListener("click",e=>{
+  const a=e.target.closest("[data-pool]");
+  if(!a) return;
+  e.preventDefault();
+  send({type:"eval",quick:true,pool:a.dataset.pool});
+  openSheet();
+});
+function openSheet(){box("sheet").hidden=false;document.body.style.overflow="hidden";box("sheet").scrollTop=0;}
+function closeSheet(){box("sheet").hidden=true;document.body.style.overflow="";}
+box("app").addEventListener("input",e=>{if(e.target.closest("#settings,#money")) dirty=true;});
+box("app").addEventListener("submit",async e=>{
+  if(e.target.id!=="settings") return;
+  e.preventDefault();
+  const job={type:"settings"};
+  new FormData(e.target).forEach((v,k)=>job[k]=v);
+  try{
+    const r=await fetch("/akcia",{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify(job)});
+    if(!r.ok) throw 0;
+    const out=await r.json();
+    if(out.type==="error"){box("saved").innerHTML=`<span class="down">${esc(out.message)}</span>`;return;}
+    savedText=out.message;dirty=false;document.activeElement.blur();load();
+  }catch(err){box("saved").textContent="Neuložené. Obnov stránku a skús znova.";}
+});
+box("app").addEventListener("submit",async e=>{
+  if(e.target.id!=="money") return;
+  e.preventDefault();
+  const type=(e.submitter&&e.submitter.value)||"deposit", amount=e.target.amount.value.trim();
+  if(!amount) return;
+  try{
+    const r=await fetch("/akcia",{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify({type,amount})});
+    if(!r.ok) throw 0;
+    const out=await r.json();
+    if(out.type==="error"){box("moneyinfo").innerHTML=`<span class="down">${esc(out.message)}</span>`;return;}
+    moneyText=out.message;dirty=false;document.activeElement.blur();load();
+  }catch(err){box("moneyinfo").textContent="Nepodarilo sa. Obnov stránku a skús znova.";}
+});
+box("open").onclick=()=>{openSheet();box("q").focus();};
+box("close").onclick=closeSheet;
+addEventListener("hashchange",closeSheet);
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-sell]");
+  if(!b||!confirm(`Predať ${b.dataset.name} za aktuálnu cenu? (simulácia)`)) return;
+  openSheet();
+  send({type:"sell",pool:b.dataset.sell});
+});
+box("ask").onsubmit=e=>{e.preventDefault();const t=box("q").value.trim();if(t)send({type:"search",text:t});};
+box("q").oninput=()=>{
+  clearTimeout(timer);
+  const t=box("q").value.trim();
+  if(t.length>=3) timer=setTimeout(()=>send({type:"search",text:t},true),500);
+};

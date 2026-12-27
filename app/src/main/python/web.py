@@ -1,0 +1,196 @@
+"""Grafický panel dostupný len z tohto telefónu. Požiadavky menia iba simulovaný účet."""
+import base64
+import csv
+import ipaddress
+import json
+import logging
+import os
+import secrets
+import settings
+import threading
+import time
+from engine import levels, sell_line
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PORT = 8766
+APP_FILES = {"/manifest.json": "application/manifest+json", "/sw.js": "text/javascript",
+             "/icon-192.png": "image/png", "/icon-512.png": "image/png"}
+
+
+def stats(trades):
+    out = {}
+    for t in trades:
+        s = out.setdefault(t.get("kind", "staršie"), {"n": 0, "wins": 0, "pnl": 0.0})
+        s["n"] += 1
+        s["wins"] += t["pnl"] > 0
+        s["pnl"] += t["pnl"]
+    return out
+
+
+class Web:
+    def __init__(self, page_path, data_dir, port=PORT):
+        with open(page_path, "rb") as f:
+            page = f.read().decode("utf-8")
+        with open(os.path.join(os.path.dirname(page_path), "ui.js"), encoding="utf-8") as f:
+            script = f.read()
+        self.token = secrets.token_hex(16)
+        self.page = page.replace("/*UI*/", script.replace("__TOKEN__", self.token)).encode("utf-8")
+        self.wifi = None
+        self.handler = lambda job: {"type": "error", "message": "Bot sa ešte spúšťa."}
+        self.port = port
+        self.files = {}                    # iba tieto štyri súbory, nič iné z disku
+        for path in APP_FILES:
+            with open(os.path.join(os.path.dirname(page_path), "app", path[1:]), "rb") as f:
+                self.files[path] = f.read()
+        self.history_path = os.path.join(data_dir, "history.csv")
+        self.history = []
+        try:
+            with open(self.history_path, encoding="utf-8") as f:
+                for row in csv.reader(f):
+                    try:
+                        self.history.append([float(row[0]), float(row[1])])
+                    except (ValueError, IndexError):
+                        continue
+        except OSError:
+            pass
+        self.payload = b"{}"
+
+    def record(self, ts, equity):
+        if self.history and ts - self.history[-1][0] < 900:
+            return
+        self.history.append([round(ts), round(equity, 2)])
+        self.history = self.history[-3000:]        # asi mesiac po 15 minútach
+        try:
+            with open(self.history_path, "a", encoding="utf-8") as f:
+                f.write("%d,%.2f\n" % (ts, equity))
+        except OSError as e:
+            logging.getLogger("bot").warning("História grafu: %s", e)
+
+    def update(self, bot, note=""):
+        with bot.lock:
+            self._update(bot, note)
+
+    def _update(self, bot, note):
+        st, cfg, now = bot.state, bot.cfg, bot.clock()
+        equity, fee = bot.equity(), cfg["fee_rate"]
+        if bot.connection.startswith("OK") and (not st["positions"] or bot.tickers):
+            self.record(now, equity)
+        positions = []
+        for key, p in st["positions"].items():
+            price = bot.price(key)
+            value = p["qty"] * price * (1 - fee)
+            positions.append({
+                "pool": key, "name": p["name"], "kind": p.get("kind", ""), "qty": p["qty"], "entry": p["entry"],
+                "stop": max(p["stop"], sell_line(p, p.get("peak", p["entry"]), cfg)[0]),
+                "level1": levels(p)[0], "level2": levels(p)[1],
+                "take": p["take"], "price": price, "value": value,
+                "pnl": value - p["qty"] * p["entry"] - p["entry_fee"],
+                "opened": p["opened_ts"],
+                "candles": [[c["time"], c["close"]] for c in bot.charts.get(key, [])]})
+        signals = sorted(({"name": bot.pairs.get(k, {}).get("name", k), "action": s["action"],
+                           "rsi": s["rsi"], "score": s["score"],
+                           "past": s.get("past"), "why": s.get("why")} for k, s in bot.signals.items()),
+                         key=lambda s: -s["score"])
+        self.payload = json.dumps({
+            "updated": now, "connection": bot.connection, "note": note,
+            "cash": st["cash"], "equity": equity, "initial": st["initial_capital"],
+            "withdrawn": st.get("withdrawn", 0),
+            "profit": equity + st.get("withdrawn", 0) - st["initial_capital"],
+            "dayLoss": bot.daily_loss(), "dayLeft": bot.daily_remaining(),
+            "halted": st["day"]["halted"], "maxPositions": cfg["max_positions"],
+            "wifi": self.wifi, "watched": len(bot.pairs), "watch": getattr(bot, "watch", []), "scan": bot.scan_info,
+            "positions": positions, "signals": signals,
+            "settings": settings.current(cfg),
+            "stats": stats(st["trades"]), "trades": st["trades"][-20:][::-1], "tradeCount": len(st["trades"]),
+            "history": self.history + [[now, equity]]}).encode("utf-8")
+
+    def authorized(self, address, header):
+        """Počítač v tej istej Wi-Fi musí poznať PIN; po 10 omyloch 10 minút pauza."""
+        count, until = self.failures.get(address, (0, 0))
+        if time.time() < until:
+            return False
+        try:
+            kind, value = header.split(" ", 1)
+            given = base64.b64decode(value).decode("utf-8").split(":", 1)[1]
+            ok = kind == "Basic" and secrets.compare_digest(given.encode(), self.pin.encode())
+        except (ValueError, IndexError):
+            ok = False
+        if ok:
+            self.failures.pop(address, None)
+        elif header:
+            count += 1
+            self.failures[address] = (0, time.time() + 600) if count >= 10 else (count, 0)
+        return ok
+
+    def start(self, pin=None):
+        """Bez PIN-u počúva iba v telefóne, s PIN-om aj v domácej sieti."""
+        web = self
+        self.pin, self.failures = pin, {}
+
+        class Handler(BaseHTTPRequestHandler):
+            def guard(self):
+                host = (self.headers.get("Host") or "").split(":")[0]
+                if host not in ("127.0.0.1", "localhost"):
+                    try:
+                        if not web.pin:
+                            raise ValueError
+                        ipaddress.IPv4Address(host)      # cudzie doménové mená odmietnuť
+                    except ValueError:
+                        self.send_error(403)
+                        return False
+                if self.client_address[0] == "127.0.0.1" or web.authorized(
+                        self.client_address[0], self.headers.get("Authorization") or ""):
+                    return True
+                self.send_response(401)
+                self.send_header("WWW-Authenticate", 'Basic realm="bot PIN", charset="UTF-8"')
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return False
+
+            def do_GET(self):
+                if not self.guard():
+                    return
+                if self.path == "/":
+                    body, kind = web.page, "text/html; charset=utf-8"
+                elif self.path in APP_FILES:
+                    body, kind = web.files[self.path], APP_FILES[self.path]
+                elif self.path == "/stav":
+                    body, kind = web.payload, "application/json"
+                else:
+                    return self.send_error(404)
+                self.send_response(200)
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_POST(self):
+                if not self.guard():
+                    return
+                if (self.path != "/akcia"
+                        or not secrets.compare_digest(self.headers.get("X-Token") or "", web.token)):
+                    return self.send_error(403)
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                    if not 0 < length <= 1000:
+                        raise ValueError
+                    job = json.loads(self.rfile.read(length))
+                    if not isinstance(job, dict):
+                        raise ValueError
+                except ValueError:
+                    return self.send_error(400)
+                body = json.dumps(web.handler(job)).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        self.server = ThreadingHTTPServer(("0.0.0.0" if pin else "127.0.0.1", self.port), Handler)
+        self.server.daemon_threads = True
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        return "http://127.0.0.1:%d" % self.server.server_address[1]

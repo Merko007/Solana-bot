@@ -1,0 +1,39 @@
+plugins {
+    id "com.android.application"
+    id "com.chaquo.python"
+}
+
+android {
+    namespace "sk.merko.solanabot"
+    compileSdk 35
+    defaultConfig {
+        applicationId "sk.merko.solanabot"
+        minSdk 24
+        targetSdk 35
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1") as Integer)
+        versionName "1.0"
+        ndk { abiFilters "arm64-v8a", "armeabi-v7a", "x86_64" }
+    }
+    signingConfigs {
+        // stály testovací kľúč, aby sa nová verzia dala nainštalovať cez starú
+        stable {
+            storeFile rootProject.file("app/test-signing.jks")
+            storePassword "solanabot"
+            keyAlias "bot"
+            keyPassword "solanabot"
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.stable }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.11"   // posledná verzia s podporou aj starších 32-bitových telefónov
+    }
+}

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="sk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solana Bot</title>
+<link rel="manifest" href="/manifest.json" crossorigin="use-credentials">
+<meta name="theme-color" content="#0b0e13"><link rel="icon" href="/icon-192.png">
+<style>
+:root{--bg:#0b0e13;--card:#151a23;--line:#262d3a;--text:#eef1f6;--mute:#93a0b4;--up:#3fbf7f;--down:#f0716b;
+--c1:#3987e5;--c2:#d95926;--c3:#199e70;--c4:#c98500;--c5:#d55181;--cash:#5b6472}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif;max-width:640px;margin:auto;
+padding:0 16px calc(84px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;justify-content:space-between;align-items:center;padding:12px 0 8px}
+header h1{font-size:22px}header small{display:block;color:var(--mute);font-size:12px}
+h2{font-size:14px;margin-bottom:10px}
+.icon{width:44px;height:44px;flex:none;margin:0;padding:10px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--text)}
+.icon svg{width:22px;height:22px}
+.hero{background:linear-gradient(135deg,#16233a,#151a23 70%);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:4px}
+.big{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px;overflow:hidden}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.mute{color:var(--mute);font-size:13px}.up{color:var(--up)}.down{color:var(--down)}
+.warn{background:#3a2a12;border:1px solid #c98500;border-radius:10px;padding:10px;margin-top:10px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.tiles .card{margin:0}
+.tiles b{display:block;font-size:19px}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--mute);font-size:11px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:9px 0;border-top:1px solid var(--line)}td:last-child{text-align:right;vertical-align:top;white-space:nowrap;padding-left:10px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav a{flex:1;max-width:128px;text-align:center;color:var(--mute);text-decoration:none;font-size:11px;padding:4px 0;border-radius:12px}
+nav a svg{width:22px;height:22px;margin:0 auto 2px}
+nav a.on{color:var(--c1);background:#3987e51f;font-weight:700}
+#sheet{position:fixed;inset:0;z-index:10;background:var(--bg);overflow-y:auto;padding:12px 16px 32px}
+#sheet>div{max-width:608px;margin:auto}
+input,button{width:100%;font:inherit;padding:11px;border-radius:10px;border:1px solid var(--line);margin-top:8px}
+input{background:var(--bg);color:var(--text)}button{background:var(--c1);color:#fff;font-weight:600}
+.sell{background:var(--down);color:#200}
+button.second{background:var(--bg);color:var(--text)}
+.pick{background:var(--bg);color:var(--text);text-align:left;font-weight:400}
+#result p{margin-top:8px}.ranges{display:flex;gap:8px;margin-bottom:8px}.ranges button{background:var(--bg);color:var(--mute);padding:7px}.ranges button.on{background:var(--c1);color:#fff}#result h2{margin-top:12px}
+label{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:6px 0;font-size:14px}
+.in{display:flex;align-items:center;gap:6px}.in input{width:90px;margin:0;text-align:right;padding:8px}.in i{font-style:normal;color:var(--mute);width:48px;font-size:13px}
+@media (min-width:900px){
+body{max-width:1200px;padding:0 24px 32px 224px}
+header{padding:20px 0 12px}
+nav{top:0;right:auto;bottom:0;width:200px;flex-direction:column;justify-content:flex-start;gap:4px;padding:20px 12px;border-top:0;border-right:1px solid var(--line)}
+nav a{flex:none;max-width:none;display:flex;align-items:center;gap:12px;text-align:left;font-size:15px;padding:12px}
+nav a svg{margin:0}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+main>*{margin:0!important}
+main>.warn,main>.hero,main>.tiles,main>p,main[data-tab=mince]>.card,main[data-tab=obchody]>.card{grid-column:1/-1}
+main>.tiles{grid-template-columns:repeat(4,1fr)}
+}
+</style></head><body>
+<header><div><small>SOLANA BOT · iba simulácia</small><h1 id="title">Hlavné</h1></div>
+<button class="icon" id="open" aria-label="Vyhľadať mincu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button></header>
+<main id="app"><p class="mute">Načítavam…</p></main>
+<div id="sheet" hidden><div>
+<div class="row"><h2 style="margin:0">Vyhľadať mincu</h2><button class="icon" id="close" aria-label="Zavrieť"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<form id="ask"><input id="q" placeholder="Názov mince alebo adresa" autocomplete="off"><button>Vyhodnotiť</button></form>
+<div id="result"></div></div></div>
+<nav><a href="#hlavne" data-tab="hlavne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Hlavné</a><a href="#mince" data-tab="mince"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Mince</a><a href="#zaraba" data-tab="zaraba"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Zarába</a><a href="#obchody" data-tab="obchody"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Obchody</a><a href="#uzivatel" data-tab="uzivatel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Užívateľ</a></nav>
+<script>
+const C=["var(--c1)","var(--c2)","var(--c3)","var(--c4)","var(--c5)"];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const eur=x=>x.toFixed(2).replace(".",",")+" €";
+const sign=x=>(x>=0?"+":"−")+eur(Math.abs(x));
+const cls=x=>x>=0?"up":"down";
+const num=x=>Number(x.toPrecision(5)).toString();
+const when=t=>new Date(t*1000).toLocaleString("sk-SK",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
+
+function line(points,color,levels){
+  if(points.length<2) return '<p class="mute">Graf sa zobrazí po nazbieraní údajov.</p>';
+  const W=340,H=230,R=levels.length?92:52,T=10,B=20;
+  const ys=points.map(p=>p[1]).concat(levels.map(l=>l.v));
+  let lo=Math.min(...ys),hi=Math.max(...ys); const pad=(hi-lo)*0.08||hi*0.01||1; lo-=pad; hi+=pad;
+  const t0=points[0][0],t1=points[points.length-1][0];
+  const x=t=>(t-t0)/(t1-t0||1)*(W-R), y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  if(!levels.length) for(const v of [hi-pad,lo+pad])
+    s+=`<line x1="0" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${W-R+6}" y="${y(v)+4}">${num(v)}</text>`;
+  for(const l of levels)
+    s+=`<line x1="0" x2="${W-R}" y1="${y(l.v)}" y2="${y(l.v)}" stroke="${l.c}" stroke-dasharray="5 5"/><text x="${W-R+6}" y="${y(l.v)+4}" style="fill:${l.c}">${l.n}</text>`;
+  s+=`<polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" points="${points.map(p=>x(p[0]).toFixed(1)+","+y(p[1]).toFixed(1)).join(" ")}"/>`;
+  const e=points[points.length-1];
+  s+=`<circle cx="${x(e[0])}" cy="${y(e[1])}" r="4" fill="${color}"/>`;
+  s+=`<text x="0" y="${H-4}">${when(t0)}</text><text x="${W-R}" y="${H-4}" text-anchor="end">${when(t1)}</text></svg>`;
+  return s;
+}
+
+function donut(parts){
+  const total=parts.reduce((a,p)=>a+p.v,0)||1, len=2*Math.PI*60; let off=0, arcs="", rows="";
+  for(const p of parts){
+    const share=p.v/total, seg=Math.max(share*len-2,0);
+    arcs+=`<circle cx="80" cy="80" r="60" fill="none" stroke="${p.c}" stroke-width="24" stroke-dasharray="${seg} ${len-seg}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)"/>`;
+    off+=share*len;
+    rows+=`<tr><td><span class="dot" style="background:${p.c}"></span>${esc(p.n)}</td><td>${eur(p.v)} · ${(share*100).toFixed(0)} %</td></tr>`;
+  }
+  return `<svg viewBox="0 0 160 160" style="max-width:180px;margin:0 auto 10px">${arcs}</svg><table>${rows}</table>`;
+}
+
+const WHY={"predal si ručne":"Predal si ju sám tlačidlom.",
+"stop-loss":"Cena klesla na stop. Predal som, aby strata nerástla.",
+"take-profit":"Dosiahla cieľ, zisk som vybral.",
+"začal klesať":"Klesla o 5 % od najvyššej ceny po nákupe.",
+"poistený zisk 1":"Prešla zisk 1 a začala klesať, poistil som zisk.",
+"poistený zisk 2":"Prešla zisk 2 a začala klesať, poistil som zisk.",
+"časový limit":"Držal som ju hodinu a cieľ nedosiahla.",
+"pokles likvidity":"Z burzy zmizla polovica peňazí (možný podvod). Predal som s veľkou zľavou.",
+"token zmizol, strata 100 %":"Mincu sa už nedá nájsť. Rátam ju ako úplnú stratu."};
+const why=r=>{const late=r.endsWith(" (spätne)"),k=late?r.slice(0,-9):r;return (WHY[k]||r)+(late?" (Zistené dodatočne po výpadku.)":"");};
+const TITLES={hlavne:"Hlavné",mince:"Porovnávané mince",zaraba:"Čo zarába",obchody:"Uzavreté obchody",uzivatel:"Užívateľ"};
+const tab=()=>{const t=location.hash.slice(1);return TITLES[t]?t:"hlavne";};
+const table=(rows,empty)=>`<table>${rows.join("")||`<tr><td>${empty}</td><td></td></tr>`}</table>`;
+const tr=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`;
+const move=x=>`<span class="${cls(x)}">${x>=0?"+":""}${x.toFixed(1)} %</span>`;
+const PAGES={
+hlavne(d){
+  const pnl=d.profit;
+  let h=`<div class="hero"><span class="mute">Hodnota účtu</span><div class="big">${eur(d.equity)}</div>
+  <div class="${cls(pnl)}">${sign(pnl)} (${(pnl/d.initial*100).toFixed(2)} %) od začiatku</div></div>
+  <div class="tiles">
+  <div class="card"><span class="mute">Voľná hotovosť</span><b>${eur(d.cash)}</b></div>
+  <div class="card"><span class="mute">Pozície</span><b>${d.positions.length} z ${d.maxPositions}</b></div>
+  <div class="card"><span class="mute">Dnešná strata</span><b>${eur(d.dayLoss)}</b></div>
+  <div class="card"><span class="mute">Do limitu zostáva</span><b>${eur(d.dayLeft)}</b></div></div>`;
+  h+=`<div class="card"><h2>Hodnota portfólia</h2>${line(d.history,"var(--c1)",[])}</div>`;
+  h+=`<div class="card"><h2>Kde sú peniaze</h2>${donut(d.positions.map((p,i)=>({n:p.name,v:p.value,c:C[i%5]})).concat([{n:"Hotovosť",v:d.cash,c:"var(--cash)"}]))}</div>`;
+  d.positions.forEach((p,i)=>{
+    const pts=p.candles.map(c=>[c[0]+300,c[1]]).filter(c=>c[0]<d.updated);
+    if(!pts.length) pts.push([Math.min(p.opened,d.updated-1),p.entry]);
+    pts.push([d.updated,p.price]);
+    h+=`<div class="card"><div class="row"><h2><span class="dot" style="background:${C[i%5]}"></span>${esc(p.name)} <span class="mute">${esc(p.kind)}</span></h2><b class="${cls(p.pnl)}">${(p.price/p.entry-1)>=0?"+":""}${((p.price/p.entry-1)*100).toFixed(1)} % · ${sign(p.pnl)}</b></div>
+    ${line(pts,C[i%5],[{v:p.take,n:"cieľ "+num(p.take),c:"var(--up)"},{v:p.entry,n:"nákup "+num(p.entry),c:"var(--mute)"},{v:p.level1,n:"zisk 1",c:"var(--c4)"},{v:p.level2,n:"zisk 2",c:"var(--c4)"},{v:p.stop,n:"stop "+num(p.stop),c:"var(--down)"}])}
+    <div class="row mute"><span>teraz ${num(p.price)}</span><span>nakúpené ${when(p.opened)}</span></div><button class="sell" data-sell="${esc(p.pool)}" data-name="${esc(p.name)}">Predať teraz</button></div>`;
+  });
+  return h;
+},
+mince(d){
+  const good=d.watch.filter(w=>w.passed);
+  const list=passedFirst?good.concat(d.watch.filter(w=>!w.passed)):d.watch;
+  return `<div class="card"><button type="button" id="passed" class="${passedFirst?"":"second"}" aria-pressed="${passedFirst}">${passedFirst?"✓ ":""}Prešli filtrom navrch (${good.length})</button><p class="mute">Ťukni na mincu a ukáže sa graf. ✅ = prešla filtrom trhu.<br>Posledný sken: ${esc(d.scan||"prebieha...")}</p>${table(
+    list.map(w=>tr(`<a href="#" style="color:var(--c1)" data-pool="${esc(w.pool)}">${w.passed?"✅ ":""}${esc(w.name)} 📈</a><div class="mute">${esc(w.status)}</div>`,`$${num(w.usd)}<div>${move(w.change)} / 24 h</div>`)),"Zoznam sa zobrazí po skene")}</div>`;
+},
+zaraba(d){
+  const all=Object.values(d.stats).reduce((a,s)=>({n:a.n+s.n,wins:a.wins+s.wins,pnl:a.pnl+s.pnl}),{n:0,wins:0,pnl:0});
+  return `<div class="hero"><span class="mute">Uzavreté obchody spolu</span><div class="big ${cls(all.pnl)}">${sign(all.pnl)}</div>
+  <div class="mute">${all.wins} z ${all.n} v zisku</div></div><div class="card"><h2>Podľa druhu nákupu</h2>${table(
+    Object.entries(d.stats).map(([k,s])=>tr(`${esc(k)}<div class="mute">${s.wins} z ${s.n} v zisku (${Math.round(s.wins/s.n*100)} %)</div>`,`<span class="${cls(s.pnl)}">${sign(s.pnl)}</span>`)),"Po prvých predajoch")}</div>`;
+},
+obchody(d){
+  return `<div class="card"><div class="mute">Spolu ${d.tradeCount}, zobrazených posledných ${d.trades.length}. </div>${table(
+    d.trades.map(t=>tr(`<b>${esc(t.pair)}</b><div class="mute">${esc(t.closed)} · ${esc(t.kind||"")}<br>nákup ${num(t.entry)} → predaj ${num(t.exit)}</div><div><b>Prečo predal:</b> ${esc(why(t.reason))}</div>`,`<span class="${cls(t.pnl)}">${sign(t.pnl)}</span>`)),"Zatiaľ žiadne")}</div>`;
+},
+uzivatel(d){
+  const s=d.settings;
+  const field=(k,label,unit)=>`<label><span>${label}</span><span class="in"><input name="${k}" inputmode="decimal" value="${s[k]}"><i>${unit}</i></span></label>`;
+  const closed=Object.values(d.stats).reduce((a,x)=>a+x.pnl,0);
+  const money=x=>`<b class="${cls(x)}">${sign(x)}</b>`;
+  return `<div class="card"><h2>Simulovaný účet</h2>${table([tr("Získané celkom",money(d.profit)+` <span class="mute">(${(d.profit/d.initial*100).toFixed(2)} %)</span>`),tr("z uzavretých obchodov",money(closed)),tr("z otvorených pozícií",money(d.profit-closed)),tr("Vložené spolu",eur(d.initial)),tr("Vybrané spolu",eur(d.withdrawn)),tr("Hodnota teraz",eur(d.equity)),tr("Voľná hotovosť",eur(d.cash)),tr("Uzavreté obchody",d.tradeCount)],"")}</div>
+  <div class="card"><h2>Virtuálne peniaze</h2><p class="mute">Iba simulácia. Banka ani peňaženka nie sú pripojené.</p>
+  <form id="money"><input name="amount" inputmode="decimal" placeholder="Suma v €"><button value="deposit">Pridať virtuálne peniaze</button><button value="withdraw" class="second">Vybrať virtuálne peniaze</button></form><p id="moneyinfo" class="mute">${esc(moneyText)}</p></div>
+  <div class="card"><h2>Nastavenia bota</h2><form id="settings">
+  ${field("size","Suma na mincu","% účtu")}${field("risk","Riziko na obchod","%")}${field("daily","Denný limit straty","%")}${field("target","Cieľ","%")}${field("trail","Predaj pri poklese","%")}${field("lock","Po zisku 1 pri poklese","%")}${field("max","Najviac pozícií","ks")}
+  <button>Uložiť nastavenia</button></form><p id="saved" class="mute">${esc(savedText)}</p>
+  <p class="mute">Ak je riziko nízke, bot kúpi za menej než je suma na mincu. „Predaj pri poklese“ určuje aj stop.</p></div>
+  <div class="card"><h2>Notebook a PC</h2>${d.wifi?table([tr("Adresa",esc(d.wifi.url)),tr("Meno","bot"),tr("PIN",`<b>${esc(d.wifi.pin)}</b>`)],""):'<p class="mute">Vypnuté. V aplikácii je panel dostupný len v tomto telefóne.</p>'}</div>
+  <div class="card"><h2>Spojenie</h2>${table([tr("Stav",esc(d.connection)),tr("Posledný sken",esc(d.scan||"prebieha..."))],"")}</div>
+  <p class="mute" style="margin-top:12px">Žiadna peňaženka ani skutočné peniaze nie sú pripojené. Seed frázu nikdy nikam nezadávaj.</p>`;
+}};
+let dirty=false, savedText="", moneyText="", passedFirst=false;
+try{passedFirst=localStorage.getItem("passedFirst")==="1";}catch(e){}
+document.addEventListener("click",e=>{
+  if(!e.target.closest("#passed")) return;
+  passedFirst=!passedFirst;
+  try{localStorage.setItem("passedFirst",passedFirst?"1":"0");}catch(err){}
+  if(last) draw(last);
+});
+function draw(d){
+  if(tab()==="uzivatel"&&dirty&&document.getElementById("settings")) return;
+  const t=tab(), age=Date.now()/1000-d.updated;
+  let h="";
+  if(age>300) h+=`<div class="warn">Údaje sa neobnovujú. Bot možno nebeží, zavri aplikáciu a otvor ju znova.</div>`;
+  if(d.connection!=="OK (online)") h+=`<div class="warn">Spojenie: ${esc(d.connection)}</div>`;
+  if(d.halted) h+=`<div class="warn">Dosiahnutý denný limit straty. Dnes bez nových nákupov.</div>`;
+  const app=document.getElementById("app");
+  app.dataset.tab=t; app.innerHTML=h+PAGES[t](d);
+  document.getElementById("title").textContent=TITLES[t];
+  document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.tab===t));
+}
+window.addEventListener("hashchange",()=>{dirty=false;savedText="";moneyText="";if(last)draw(last);scrollTo(0,0);});
+let last=null;
+async function load(){
+  try{const d=await (await fetch("/stav",{cache:"no-store"})).json(); if(d.updated){last=d;draw(d);}}
+  catch(e){ if(last){last.connection="bot neodpovedá";draw(last);} }
+}
+load(); setInterval(load,10000);
+if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
+/*UI*/
+</script></body></html>
