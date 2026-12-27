@@ -58,6 +58,10 @@ class Accounts:
             raise ValueError("Heslo musí mať aspoň 4 znaky.")
         if self._find(name):
             raise ValueError("Toto meno už v telefóne existuje.")
+        salt = secrets.token_hex(16)
+        self._create({"name": name, "salt": salt, "hash": self._hash(password, salt)})
+
+    def _create(self, user):
         uid = "u%d" % (len(self.users) + 1)
         folder = self.folder(uid)
         if not self.users:      # účet spred zavedenia kont pripadne prvému kontu
@@ -65,17 +69,30 @@ class Accounts:
                 old = os.path.join(self.root, item)
                 if os.path.exists(old):
                     os.replace(old, os.path.join(folder, item))
-        salt = secrets.token_hex(16)
-        self.users.append({"id": uid, "name": name, "salt": salt, "hash": self._hash(password, salt)})
+        self.users.append(dict(user, id=uid))
         _write_atomic(self.path, json.dumps(self.users, ensure_ascii=False))
         self._enter(uid)
 
     def login(self, name, password):
         user = self._find(name.strip())
-        if not user or not secrets.compare_digest(self._hash(password, user["salt"]), user["hash"]):
+        if not user or "hash" not in user or not secrets.compare_digest(self._hash(password, user["salt"]), user["hash"]):
             time.sleep(1)       # spomalí hádanie hesla
             raise ValueError("Nesprávne meno alebo heslo.")
         self._enter(user["id"])
+
+    def google(self, email, name):
+        """E-mail overil Google v telefóne. Volá iba Android časť, nie panel."""
+        email = email.strip().casefold()
+        if not email:
+            raise ValueError("Google neposlal e-mail.")
+        user = next((u for u in self.users if u.get("google") == email), None)
+        if user:
+            return self._enter(user["id"])
+        base = "".join(c for c in (name or "").strip() if c.isprintable())[:20] or email.split("@")[0][:20]
+        unique, number = base, 2
+        while self._find(unique):
+            unique, number = "%s %d" % (base[:17], number), number + 1
+        self._create({"name": unique, "google": email})
 
     def logout(self):
         self._enter(None)
@@ -83,6 +100,8 @@ class Accounts:
     def job(self, job):
         """Požiadavka z panela: register, login alebo logout."""
         try:
+            if job["type"] not in ("register", "login", "logout"):
+                raise ValueError("Neznáma požiadavka.")
             if job["type"] == "logout":
                 self.logout()
             else:

@@ -6,6 +6,14 @@ import threading
 PORT = 8767                   # nie 8766: tam môže bežať starý bot z Termuxu
 _quit = threading.Event()      # koniec celej služby
 _switch = threading.Event()    # prihlásenie, odhlásenie alebo koniec
+_accounts = None
+
+
+def google_login(email, name):
+    if _accounts is None:
+        raise RuntimeError("Bot sa ešte spúšťa.")
+    _accounts.google(email, name)
+    _switch.set()
 
 
 def run(data_dir):
@@ -14,7 +22,8 @@ def run(data_dir):
     from web import Web
     _quit.clear()
     _switch.clear()
-    accounts = Accounts(data_dir)
+    global _accounts
+    accounts = _accounts = Accounts(data_dir)
     web = Web(os.path.join(main.ROOT, "panel.html"), data_dir, port=PORT)
     web.accounts = accounts
     web.changed = _switch.set

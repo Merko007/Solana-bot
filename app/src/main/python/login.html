@@ -7,7 +7,7 @@ body{background:#0b0e13;color:#eef1f6;font:16px/1.5 system-ui,sans-serif;max-wid
 h1{font-size:64px;font-weight:900;letter-spacing:8px;text-align:center;background:linear-gradient(90deg,#3987e5,#2ecc71);-webkit-background-clip:text;background-clip:text;color:transparent}
 p{color:#93a0b4;text-align:center;font-size:13px;margin-top:6px}
 input,button{width:100%;font:inherit;padding:13px;border-radius:12px;border:1px solid #262d3a;margin-top:12px;background:#151a23;color:#eef1f6}
-button{background:#3987e5;color:#fff;font-weight:700}button.second{background:#0b0e13}
+button{background:#3987e5;color:#fff;font-weight:700}button.second{background:#0b0e13}#google{background:#fff;color:#1f1f1f;border:0}
 #msg{color:#f0716b;min-height:22px;margin-top:12px;font-size:14px}
 </style></head><body>
 <h1>DRAX</h1><p>iba simulácia · žiadne skutočné peniaze</p>
@@ -18,10 +18,12 @@ button{background:#3987e5;color:#fff;font-weight:700}button.second{background:#0
 <button id="go">Prihlásiť sa</button>
 <button id="switch" type="button" class="second">Vytvoriť nové konto</button>
 </form>
+<button id="google" type="button" hidden>Prihlásiť sa cez Google</button>
 <div id="msg" role="alert"></div>
 <p>Konto je uložené iba v tomto telefóne. Zabudnuté heslo sa nedá obnoviť, preto nepoužívaj heslo od e-mailu ani od banky.</p>
 <script>
 const $=id=>document.getElementById(id);
+if(window.Drax){$("google").hidden=false;$("google").onclick=()=>{$("msg").textContent="";Drax.google();};}
 let create=false;
 $("switch").onclick=()=>{create=!create;$("again").hidden=!create;$("again").required=create;$("msg").textContent="";
   $("go").textContent=create?"Vytvoriť konto":"Prihlásiť sa";$("switch").textContent=create?"Už mám konto":"Vytvoriť nové konto";};

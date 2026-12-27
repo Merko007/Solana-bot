@@ -12,6 +12,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.util.Log;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -19,9 +21,25 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+
+import com.chaquo.python.Python;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+
+import java.util.concurrent.Executor;
+
 /** Okno s panelom bota. */
 public class MainActivity extends Activity {
     private static final String PANEL = "http://127.0.0.1:8767/";
+    // verejný identifikátor aplikácie u Googlu (nie je to heslo ani tajomstvo)
+    private static final String GOOGLE_CLIENT_ID =
+            "609464959907-7c78mkjocb37pv1db2d8oiqf2gj6blvh.apps.googleusercontent.com";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView web;
 
@@ -55,6 +73,13 @@ public class MainActivity extends Activity {
         frame.setBackgroundColor(0xFF0B0E13);
         frame.setFitsSystemWindows(true);
         frame.addView(web);
+        // jediná vec, ktorú stránka smie od aplikácie chcieť: otvoriť výber Google účtu
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void google() {
+                runOnUiThread(MainActivity.this::signInWithGoogle);
+            }
+        }, "Drax");
         setContentView(frame);
 
         if (Build.VERSION.SDK_INT >= 33
@@ -63,6 +88,47 @@ public class MainActivity extends Activity {
         }
         askForBattery();
         web.loadUrl(PANEL);
+    }
+
+    private void signInWithGoogle() {
+        GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(new GetSignInWithGoogleOption.Builder(GOOGLE_CLIENT_ID).build())
+                .build();
+        CredentialManager.create(this).getCredentialAsync(this, request, null, mainThread(),
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse response) {
+                        try {
+                            GoogleIdTokenCredential google = GoogleIdTokenCredential.createFrom(
+                                    response.getCredential().getData());
+                            Python.getInstance().getModule("android_main")
+                                    .callAttr("google_login", google.getId(), google.getDisplayName());
+                            web.loadUrl(PANEL);
+                        } catch (Exception error) {
+                            failed(error);
+                        }
+                    }
+
+                    @Override
+                    public void onError(GetCredentialException error) {
+                        if (!(error instanceof GetCredentialCancellationException)) {
+                            failed(error);
+                        }
+                    }
+                });
+    }
+
+    private Executor mainThread() {
+        return handler::post;
+    }
+
+    private void failed(Exception error) {
+        Log.e("Drax", "Google prihlásenie", error);
+        new AlertDialog.Builder(this)
+                .setTitle("Prihlásenie cez Google zlyhalo")
+                .setMessage(error.getClass().getSimpleName() + ": " + error.getMessage())
+                .setPositiveButton("OK", null)
+                .show();
     }
 
     @Override

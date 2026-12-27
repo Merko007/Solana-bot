@@ -80,6 +80,20 @@ class AccountsTest(unittest.TestCase):
         with open(os.path.join(tmp.name, "users.json"), encoding="utf-8") as f:
             self.assertNotIn("heslo2", f.read())
 
+    def test_google_account(self):
+        with tempfile.TemporaryDirectory() as root:
+            accounts = Accounts(root)
+            accounts.register("Peter", "tajne1")
+            accounts.google("Peter@example.com", "Peter")      # rovnaké meno, iné konto
+            first = accounts.current()
+            self.assertEqual(accounts.name(), "Peter 2")
+            accounts.logout()
+            accounts.google("peter@example.com", "Peter Iný")  # ten istý Google účet
+            self.assertEqual(accounts.current(), first)
+            with self.assertRaises(ValueError):
+                accounts.login("Peter 2", "")                  # bez hesla sa doň nedá dostať
+            self.assertEqual(accounts.job({"type": "google", "name": "x", "password": "y"})["type"], "error")
+
     def test_first_account_keeps_old_data(self):
         with tempfile.TemporaryDirectory() as root:
             with open(os.path.join(root, "state.json"), "w") as f:

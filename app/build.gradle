@@ -32,6 +32,13 @@ android {
     }
 }
 
+dependencies {
+    // prihlásenie cez Google
+    implementation "androidx.credentials:credentials:1.3.0"
+    implementation "androidx.credentials:credentials-play-services-auth:1.3.0"
+    implementation "com.google.android.libraries.identity.googleid:googleid:1.1.1"
+}
+
 chaquopy {
     defaultConfig {
         version = "3.11"   // posledná verzia s podporou aj starších 32-bitových telefónov
