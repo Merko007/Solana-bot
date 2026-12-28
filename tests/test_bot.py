@@ -203,9 +203,14 @@ class Tests(unittest.TestCase):
         self.assertEqual(seen, [True])
 
     def test_buys_new_and_rockets_but_never_dangerous(self):
+        self.bot.check_new()                          # predvolene sa nové ani rakety nekupujú
+        self.assertEqual(self.bot.state["positions"], {})
+        self.bot.cfg["auto_kinds"] = ["nová", "raketa"]
+        self.bot.last_new = 0
         for age, h24, kind in ((600, 40, "nová"), (4 * 86400, 350, "raketa")):
             self.tearDown()
             self.setUp()
+            self.bot.cfg["auto_kinds"] = ["nová", "raketa"]
             self.fake.age, self.fake.h24 = age, h24
             self.fake.info = {"mint_authority": None, "freeze_authority": None} if 0 else self.fake.info
             self.bot.scan()
@@ -219,6 +224,7 @@ class Tests(unittest.TestCase):
                        {"info": {"mint_authority": "yes", "freeze_authority": "no"}}):
             self.tearDown()
             self.setUp()
+            self.bot.cfg["auto_kinds"] = ["nová", "raketa"]
             self.fake.age = 600
             for k, v in change.items():
                 setattr(self.fake, k, v)
@@ -227,6 +233,7 @@ class Tests(unittest.TestCase):
 
     def test_new_pool_bought_within_a_minute(self):
         self.fake.age = 300
+        self.bot.cfg["auto_kinds"] = ["nová", "raketa"]
         self.bot.check_new()
         self.assertEqual(self.bot.state["positions"][POOL]["kind"], "nová")
 

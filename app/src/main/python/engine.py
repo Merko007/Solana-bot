@@ -370,6 +370,9 @@ class Bot:
             held = self.state["positions"]
             if not kind or p["pool"] in held:
                 continue
+            if kind not in self.cfg["auto_kinds"]:       # strácali, preto sú predvolene vypnuté
+                result[p["pool"]] = "%s: automatický nákup je vypnutý" % kind
+                continue
             if self.auto_count() >= self.cfg["max_positions"] or self.state["day"]["halted"]:
                 break
             if checked >= 10:        # limit zdroja dát
@@ -402,7 +405,7 @@ class Bot:
 
     def check_new(self):
         """Každú minútu pozrie práve vytvorené pooly."""
-        if self.clock() - self.last_new < self.cfg["new_scan_seconds"]:
+        if "nová" not in self.cfg["auto_kinds"] or self.clock() - self.last_new < self.cfg["new_scan_seconds"]:
             return
         self.last_new = self.clock()
         now = self.clock()

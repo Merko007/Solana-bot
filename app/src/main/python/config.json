@@ -25,6 +25,7 @@
   "max_top10_percent": 60,
   "max_rug_score": 60,
   "max_candidates": 8,
+  "auto_kinds": [],
   "always_one": false,
   "max_drop_from_high": 0.15,
   "max_rise_6h": 1.0,
