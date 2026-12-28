@@ -136,7 +136,7 @@ hlavne(d){
     pts.push([d.updated,p.price]);
     h+=`<div class="card"><div class="row"><h2><span class="dot" style="background:${C[i%5]}"></span>${esc(p.name)} <span class="mute">${esc(p.kind)}</span></h2><b class="${cls(p.pnl)}">${(p.price/p.entry-1)>=0?"+":""}${((p.price/p.entry-1)*100).toFixed(1)} % · ${sign(p.pnl)}</b></div>
     ${line(pts,C[i%5],[{v:p.take,n:"cieľ "+num(p.take),c:"var(--up)"},{v:p.entry,n:"nákup "+num(p.entry),c:"var(--mute)"},{v:p.level1,n:"zisk 1",c:"var(--c4)"},{v:p.level2,n:"zisk 2",c:"var(--c4)"},{v:p.stop,n:"stop "+num(p.stop),c:"var(--down)"}])}
-    <div class="row mute"><span>teraz ${num(p.price)}</span><span>nakúpené ${when(p.opened)}</span></div><button class="sell" data-sell="${esc(p.pool)}" data-name="${esc(p.name)}">Predať teraz</button></div>`;
+    <div class="row mute"><span>teraz ${num(p.price)}</span><span>nakúpené ${when(p.opened)}</span></div><button type="button" class="second" data-chart="${esc(p.pool)}" data-name="${esc(p.name)}">Graf s históriou</button><button class="sell" data-sell="${esc(p.pool)}" data-name="${esc(p.name)}">Predať teraz</button></div>`;
   });
   return h;
 },
@@ -144,7 +144,7 @@ mince(d){
   const good=d.watch.filter(w=>w.passed);
   const list=passedFirst?good.concat(d.watch.filter(w=>!w.passed)):d.watch;
   return `<div class="card"><button type="button" id="passed" class="${passedFirst?"":"second"}" aria-pressed="${passedFirst}">${passedFirst?"✓ ":""}Prešli filtrom navrch (${good.length})</button><p class="mute">Ťukni na mincu a ukáže sa graf. ✅ = prešla filtrom trhu.<br>Posledný sken: ${esc(d.scan||"prebieha...")}</p>${table(
-    list.map(w=>tr(`<a href="#" style="color:var(--c1)" data-pool="${esc(w.pool)}">${w.passed?"✅ ":""}${esc(w.name)} 📈</a><div class="mute">${esc(w.status)}</div>`,`$${num(w.usd)}<div>${move(w.change)} / 24 h</div>`)),"Zoznam sa zobrazí po skene")}</div>`;
+    list.map(w=>tr(`<a href="#" style="color:var(--c1)" data-pool="${esc(w.pool)}">${w.passed?"✅ ":""}${esc(w.name)}</a><div class="mute">${esc(w.status)}</div>`,`$${num(w.usd)}<div>${move(w.change)} / 24 h</div>`)),"Zoznam sa zobrazí po skene")}</div>`;
 },
 zaraba(d){
   const all=Object.values(d.stats).reduce((a,s)=>({n:a.n+s.n,wins:a.wins+s.wins,pnl:a.pnl+s.pnl}),{n:0,wins:0,pnl:0});

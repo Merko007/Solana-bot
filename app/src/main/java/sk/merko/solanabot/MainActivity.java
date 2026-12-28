@@ -132,6 +132,11 @@ public class MainActivity extends Activity {
             }
 
             @JavascriptInterface
+            public void chart(String pool, String name) {
+                runOnUiThread(() -> ChartDialog.show(MainActivity.this, pool, name));
+            }
+
+            @JavascriptInterface
             public void takeOver() {
                 runOnUiThread(() -> Cloud.takeOver(() -> web.loadUrl(PANEL), MainActivity.this::failed));
             }
@@ -149,6 +154,11 @@ public class MainActivity extends Activity {
         }
         askForBattery();
         web.loadUrl(PANEL);
+        // aj pre skúšku po zostavení: otvorí iba graf zadanej adresy
+        String chart = getIntent().getStringExtra("chart");
+        if (chart != null) {
+            ChartDialog.show(this, chart, "Graf");
+        }
     }
 
     /** Heslo sa uloží pod aplikáciou Drax, takže telefón pri ňom ukáže jej názov a logo. */

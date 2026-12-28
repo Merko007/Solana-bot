@@ -19,6 +19,11 @@ curl -s http://127.0.0.1:8766/stav > smoke/stav.json
 adb exec-out screencap -p > smoke/obrazovka.png
 adb shell dumpsys activity activities | grep -E "ResumedActivity" > smoke/vpredu.txt
 adb logcat -b crash -d > smoke/pady.txt
+POOL=$(curl -s "https://api.dexscreener.com/latest/dex/search?q=BONK%20SOL" | python3 -c 'import sys,json;print(next(p["pairAddress"] for p in json.load(sys.stdin)["pairs"] if p["chainId"]=="solana"))')
+adb shell am force-stop sk.merko.solanabot
+adb shell am start -W -n sk.merko.solanabot/.MainActivity --es chart "$POOL"
+sleep 30
+adb exec-out screencap -p > smoke/graf.png
 adb shell input keyevent KEYCODE_HOME
 sleep 20
 curl -fs http://127.0.0.1:8766/stav > /dev/null && echo BEZI_NA_POZADI > smoke/pozadie.txt
@@ -30,5 +35,6 @@ echo "VPREDU $(cat smoke/vpredu.txt)"
 echo "PADY:"; head -60 smoke/pady.txt
 echo "STAV $(head -c 1500 smoke/stav.json)"
 echo "PRIHLASENIE $(base64 -w0 smoke/prihlasenie.png)"
+echo "GRAF $(base64 -w0 smoke/graf.png)"
 echo "OBRAZOK $(base64 -w0 smoke/obrazovka.png)"
 grep -q "Zabudnuté heslo" smoke/panel.html && grep -q sk.merko.solanabot smoke/vpredu.txt && ! grep -q sk.merko smoke/pady.txt && test $ok = 1 && test -f smoke/pozadie.txt

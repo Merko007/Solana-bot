@@ -11,7 +11,7 @@ async function send(job,quiet){
     const out=await r.json();
     if(mine!==latest) return;
     if(job.type==="eval"&&!job.quick&&out.type==="error"){
-      box("more").textContent="Graf sa nepodarilo doplniť: "+out.message; return;
+      box("more").textContent="Kontrolu sa nepodarilo doplniť: "+out.message; return;
     }
     show(out);
     if(out.type==="buy"||out.type==="sell") load();
@@ -32,24 +32,16 @@ function show(r){
   const typed=box("amount")&&chosen&&chosen.pool===r.pool?box("amount").value:"";
   chosen=r;
   out.innerHTML=`<h2 class="${r.yes?"up":"down"}">${esc(r.name)}: ${r.yes?"ÁNO, spĺňa pravidlá":"NIE, neodporúčam"}${r.quick?" (predbežne)":""}</h2>
-    <p class="mute" id="more">${r.quick?"Dopĺňam graf a kontrolu tokenu…":""}</p>
+    <button type="button" data-chart="${esc(r.pool)}" data-name="${esc(r.name)}">Graf s históriou</button>
+    <p class="mute" id="more">${r.quick?"Dopĺňam kontrolu tokenu…":""}</p>
     <p>$${num(r.usd)} · 1 h ${pct(r.change1)} · 24 h ${pct(r.change)}${r.own===null?"":"<br>Tvoja pozícia: "+pct(r.own)}</p>
     <p class="mute">likvidita ${usd(r.liquidity)}</p>
     ${r.pro.map(t=>`<p class="up">✓ ${esc(t)}</p>`).join("")}${r.con.map(t=>`<p class="down">✗ ${esc(t)}</p>`).join("")}
     ${r.own===null?"":`<button type="button" class="sell" data-sell="${esc(r.pool)}" data-name="${esc(r.name)}">Predať, čo mám</button>`}
-    <div class="ranges">${Object.keys(r.history).map(k=>`<button type="button" data-k="${k}">${k}</button>`).join("")}</div><div id="chart"></div>
     <p class="mute">Áno neznamená istý zisk. Nákup a predaj 50 € stojí asi ${eur(r.cost50)}.</p>
     <input id="amount" inputmode="decimal" placeholder="Suma v € (máš ${eur(r.cash)})">
     <button id="buy">Kúpiť</button>`;
   box("amount").value=typed;
-  const tabs=out.querySelectorAll(".ranges button");
-  const pick=k=>{
-    const pts=r.history[k];
-    tabs.forEach(b=>b.classList.toggle("on",b.dataset.k===k));
-    const move=pts.length>1?(pts[pts.length-1][1]/pts[0][1]-1)*100:null;
-    box("chart").innerHTML=line(pts,"var(--c1)",[])+(move===null?"":`<p class="mute">Zmena v grafe: <span class="${cls(move)}">${move>=0?"+":""}${move.toFixed(1)} %</span> · od ${when(pts[0][0])}</p>`);
-  };
-  tabs.forEach(b=>b.onclick=()=>pick(b.dataset.k)); if(tabs.length) pick("24 h");
   box("buy").onclick=()=>{
     const a=box("amount").value.trim().replace(",",".");
     if(!(Number(a)>=1)){box("amount").placeholder="Zadaj sumu aspoň 1 €";box("amount").value="";return;}
@@ -95,6 +87,13 @@ box("app").addEventListener("submit",async e=>{
 box("open").onclick=()=>{openSheet();box("q").focus();};
 box("close").onclick=closeSheet;
 addEventListener("hashchange",closeSheet);
+// graf otvorí aplikácia vo vlastnom okne, bez čakania na bota
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-chart]");
+  if(!b) return;
+  if(window.Drax) Drax.chart(b.dataset.chart,b.dataset.name);
+  else open("https://dexscreener.com/solana/"+encodeURIComponent(b.dataset.chart));
+});
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-sell]");
   if(!b||!confirm(`Predať ${b.dataset.name} za aktuálnu cenu?`)) return;

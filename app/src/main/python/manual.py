@@ -59,22 +59,13 @@ def evaluate(bot, pool, quick=False):
     late = late_problem(candles, p["price"], cfg, bot.clock()) if candles else None
     if late:
         con.append("Načasovanie: " + late)
-    try:
-        hours = bot.client.hourly(pool)
-    except ApiError as e:
-        log.warning("História grafu: %s", e)
-        hours = []
-    now = bot.clock()
-    since = lambda rows, days: [r for r in rows if r[0] >= now - days * 86400]
-    history = {"24 h": since([[c["time"], c["close"]] for c in candles], 1),
-               "7 dní": since(hours, 7), "30 dní": since(hours, 30)}
     if not sig:
         con.append("Graf: málo čerstvých údajov")
     elif sig["action"] == "BUY":
         pro.append("Graf: cena rastie, RSI %.0f" % sig["rsi"])
     else:
         con.append("Graf: teraz nie je nákupný signál (RSI %.0f)" % sig["rsi"])
-    return _result(bot, p, pool, pro, con, history)
+    return _result(bot, p, pool, pro, con)
 
 
 def _quick(bot, p, pool, pro, con):
@@ -94,18 +85,18 @@ def _quick(bot, p, pool, pro, con):
             pro.append("RugCheck: bez vážneho varovania")
     except ApiError:
         con.append("RugCheck: teraz nedostupný")
-    out = _result(bot, p, pool, pro, con, {})
+    out = _result(bot, p, pool, pro, con)
     out["quick"] = True
     return out
 
 
-def _result(bot, p, pool, pro, con, history):
+def _result(bot, p, pool, pro, con):
     cfg = bot.cfg
     cost = 50.0 * (2 * (cfg["fee_rate"] + cfg["slippage"])) + 2 * cfg["network_fee_eur"]
     return {"type": "eval", "pool": pool, "name": p["name"], "mint": p["mint"],
             "usd": p["price"], "change": p["change_h24"], "change1": p["change_h1"],
             "own": own_result(bot, p["mint"]), "liquidity": p["liquidity"],
-            "history": history, "yes": not con, "pro": pro, "con": con, "cost50": cost, "cash": bot.state["cash"]}
+            "yes": not con, "pro": pro, "con": con, "cost50": cost, "cash": bot.state["cash"]}
 
 
 def buy(bot, pool, amount):

@@ -123,8 +123,6 @@ class Tests(unittest.TestCase):
         self.assertEqual(found["matches"][0]["pool"], POOL)
         verdict = manual.handle(self.bot, {"id": "2", "type": "eval", "pool": POOL})
         self.assertTrue(verdict["yes"], verdict)
-        self.assertEqual(sorted(verdict["history"]), ["24 h", "30 dní", "7 dní"])
-        self.assertTrue(all(len(v) > 1 for v in verdict["history"].values()))
         for bad in ("abc", "-5", "nan", "100000", 0):
             out = manual.handle(self.bot, {"type": "buy", "pool": POOL, "amount": bad})
             self.assertEqual(out["type"], "error", bad)
