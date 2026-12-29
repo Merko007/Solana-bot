@@ -4,3 +4,4 @@ data/
 build/
 .gradle/
 local.properties
+app/src/main/python/app/lc.js

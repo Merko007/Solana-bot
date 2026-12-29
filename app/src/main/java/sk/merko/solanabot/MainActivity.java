@@ -132,11 +132,6 @@ public class MainActivity extends Activity {
             }
 
             @JavascriptInterface
-            public void chart(String pool, String name) {
-                runOnUiThread(() -> ChartDialog.show(MainActivity.this, pool, name));
-            }
-
-            @JavascriptInterface
             public void takeOver() {
                 runOnUiThread(() -> Cloud.takeOver(() -> web.loadUrl(PANEL), MainActivity.this::failed));
             }
@@ -154,139 +149,6 @@ public class MainActivity extends Activity {
         }
         askForBattery();
         web.loadUrl(PANEL);
-        // aj pre skúšku po zostavení: otvorí iba graf zadanej adresy
-        String chart = getIntent().getStringExtra("chart");
-        if (chart != null) {
-            ChartDialog.show(this, chart, "Graf");
-        }
-    }
-
-    /** Heslo sa uloží pod aplikáciou Drax, takže telefón pri ňom ukáže jej názov a logo. */
-    private void savePassword(String name, String password) {
-        CredentialManager.create(this).createCredentialAsync(this,
-                new CreatePasswordRequest(name, password), null, mainThread(),
-                new CredentialManagerCallback<CreateCredentialResponse, CreateCredentialException>() {
-                    @Override
-                    public void onResult(CreateCredentialResponse response) {
-                        web.loadUrl(PANEL);
-                    }
-
-                    @Override
-                    public void onError(CreateCredentialException error) {
-                        web.loadUrl(PANEL);      // uloženie hesla je dobrovoľné
-                    }
-                });
-    }
-
-    private void offerPassword() {
-        GetCredentialRequest request = new GetCredentialRequest.Builder()
-                .addCredentialOption(new GetPasswordOption())
-                .build();
-        CredentialManager.create(this).getCredentialAsync(this, request, null, mainThread(),
-                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
-                    @Override
-                    public void onResult(GetCredentialResponse response) {
-                        if (response.getCredential() instanceof PasswordCredential) {
-                            PasswordCredential saved = (PasswordCredential) response.getCredential();
-                            web.evaluateJavascript("fill(" + JSONObject.quote(saved.getId()) + ","
-                                    + JSONObject.quote(saved.getPassword()) + ")", null);
-                        }
-                    }
-
-                    @Override
-                    public void onError(GetCredentialException error) {
-                        Log.i("Drax", "Uložené heslo: " + error.getMessage());
-                    }
-                });
-    }
-
-    /** Logo Google z oficiálnej knižnice play-services-base, ako obrázok pre stránku. */
-    private String googleLogo() {
-        int id = getResources().getIdentifier("googleg_standard_color_18", "drawable", getPackageName());
-        Bitmap logo = id == 0 ? null : BitmapFactory.decodeResource(getResources(), id);
-        if (logo == null) {
-            return "";
-        }
-        ByteArrayOutputStream png = new ByteArrayOutputStream();
-        logo.compress(Bitmap.CompressFormat.PNG, 100, png);
-        return "data:image/png;base64," + Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP);
-    }
-
-    private static String explain(Exception error) {
-        if (error instanceof FirebaseAuthUserCollisionException) {
-            return "Konto s týmto e-mailom už existuje, prihlás sa.";
-        }
-        if (error instanceof FirebaseAuthInvalidCredentialsException
-                || error instanceof FirebaseAuthInvalidUserException) {
-            return "Nesprávny e-mail alebo heslo.";
-        }
-        if (error instanceof FirebaseNetworkException) {
-            return "Nie je pripojenie na internet.";
-        }
-        return error.getClass().getSimpleName() + ": " + error.getMessage();
-    }
-
-    private void busy(String text) {
-        web.evaluateJavascript("if(window.say)say(" + JSONObject.quote(text) + ")", null);
-    }
-
-    private void signInWithPassword(String email, String password, boolean create, boolean offerSave) {
-        FirebaseAuth auth = FirebaseAuth.getInstance();
-        (create ? auth.createUserWithEmailAndPassword(email, password)
-                : auth.signInWithEmailAndPassword(email, password))
-                .addOnSuccessListener(result -> Cloud.signedIn(result.getUser(), () -> {
-                    if (offerSave) {
-                        savePassword(email, password);      // po uložení obnoví panel
-                    } else {
-                        web.loadUrl(PANEL);
-                    }
-                }, this::failed))
-                .addOnFailureListener(this::failed);
-    }
-
-    private void signInWithGoogle() {
-        GetCredentialRequest request = new GetCredentialRequest.Builder()
-                .addCredentialOption(new GetSignInWithGoogleOption.Builder(Cloud.WEB_CLIENT_ID).build())
-                .build();
-        CredentialManager.create(this).getCredentialAsync(this, request, null, mainThread(),
-                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
-                    @Override
-                    public void onResult(GetCredentialResponse response) {
-                        try {
-                            GoogleIdTokenCredential google = GoogleIdTokenCredential.createFrom(
-                                    response.getCredential().getData());
-                            busy("Prihlasujem…");
-                            FirebaseAuth.getInstance()
-                                    .signInWithCredential(GoogleAuthProvider.getCredential(google.getIdToken(), null))
-                                    .addOnSuccessListener(result -> Cloud.signedIn(result.getUser(),
-                                            () -> web.loadUrl(PANEL), MainActivity.this::failed))
-                                    .addOnFailureListener(MainActivity.this::failed);
-                        } catch (Exception error) {
-                            failed(error);
-                        }
-                    }
-
-                    @Override
-                    public void onError(GetCredentialException error) {
-                        if (!(error instanceof GetCredentialCancellationException)) {
-                            failed(error);
-                        }
-                    }
-                });
-    }
-
-    private Executor mainThread() {
-        return handler::post;
-    }
-
-    private void failed(Exception error) {
-        Log.e("Drax", "prihlásenie", error);
-        busy("");
-        new AlertDialog.Builder(this)
-                .setTitle("Prihlásenie zlyhalo")
-                .setMessage(explain(error))
-                .setPositiveButton("OK", null)
-                .show();
     }
 
     @Override
@@ -299,6 +161,16 @@ public class MainActivity extends Activity {
         } else {
             startService(service);
         }
+    }
+
+    @Override
+    public void onBackPressed() {
+        // najprv zavrie graf alebo vyhľadávanie, až potom aplikáciu
+        web.evaluateJavascript("window.goBack?goBack():false", handled -> {
+            if (!"true".equals(handled)) {
+                finish();
+            }
+        });
     }
 
     private void askForBattery() {

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="sk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>Graf</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0b0e13;color:#eef1f6;font:14px system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+header,nav{display:flex;gap:6px;padding:8px;align-items:center;overflow-x:auto;flex:none}
+h1{font-size:18px;flex:1;white-space:nowrap;overflow:hidden}
+button{font:inherit;color:#eef1f6;background:#151a23;border:1px solid #262d3a;border-radius:8px;padding:7px 11px;white-space:nowrap}
+button.on{background:#3987e5;border-color:#3987e5}
+#legend{padding:0 10px 4px;color:#93a0b4;font-size:12px;min-height:34px;flex:none}
+#chart{flex:1;min-height:0;touch-action:none}
+#msg{padding:4px 10px;color:#d9a441;font-size:12px;flex:none}
+footer{font-size:11px;color:#93a0b4;padding:4px 10px 8px;flex:none}
+</style></head><body>
+<header><button onclick="history.back()">← Späť</button><h1 id="title"></h1></header>
+<nav id="frames"></nav>
+<nav>
+<button data-on="candle" class="on">Sviečky</button><button data-on="volume" class="on">Objem</button>
+<button data-on="ema20">EMA 20</button><button data-on="ema50">EMA 50</button><button data-on="log">Log</button>
+<button data-draw="level">Vodorovná čiara</button><button data-draw="trend">Trendová čiara</button>
+<button id="clear">Zmazať čiary</button>
+</nav>
+<div id="legend"></div><div id="chart"></div><div id="msg"></div>
+<footer>Údaje: GeckoTerminal a DexScreener · Grafy: TradingView Lightweight Charts™</footer>
+<script src="/lc.js"></script>
+<script>
+const TOKEN="__TOKEN__", $=id=>document.getElementById(id);
+const q=new URLSearchParams(location.search), pool=q.get("pool")||"";
+$("title").textContent=q.get("name")||"Graf";
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const on=load("chartOptions",{candle:true,volume:true,ema20:false,ema50:false,log:false});
+const FRAMES=["1m","5m","15m","1h","4h","1d"], SECONDS={"1m":60,"5m":300,"15m":900,"1h":3600,"4h":14400,"1d":86400};
+let frame=load("chartFrame","15m"), rows=[], older=true, busy=false, drawing=null, first=null, priceLines=[], trends=[];
+const shift=-new Date().getTimezoneOffset()*60;                       // časová os v miestnom čase
+const chart=LightweightCharts.createChart($("chart"),{autoSize:true,
+  layout:{background:{color:"#0b0e13"},textColor:"#93a0b4",attributionLogo:true},
+  grid:{vertLines:{color:"#1a2029"},horzLines:{color:"#1a2029"}},
+  crosshair:{mode:LightweightCharts.CrosshairMode.Normal},
+  rightPriceScale:{borderColor:"#262d3a"},timeScale:{borderColor:"#262d3a",timeVisible:true}});
+const format=p=>p>=1?p.toFixed(4):p.toPrecision(4);
+const priceFormat={type:"custom",formatter:format,minMove:1e-12};
+const candles=chart.addCandlestickSeries({priceFormat,upColor:"#26a69a",downColor:"#ef5350",borderVisible:false,wickUpColor:"#26a69a",wickDownColor:"#ef5350"});
+const line=chart.addLineSeries({priceFormat,color:"#3987e5",lineWidth:2,visible:false});
+const volume=chart.addHistogramSeries({priceScaleId:"v",priceFormat:{type:"volume"},lastValueVisible:false,priceLineVisible:false});
+chart.priceScale("v").applyOptions({scaleMargins:{top:0.8,bottom:0}});
+const thin=color=>chart.addLineSeries({priceFormat,color,lineWidth:1,lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false});
+const ema20=thin("#d9a441"), ema50=thin("#b07ce8");
+const ema=n=>{let v=null;const k=2/(n+1);return rows.map(r=>{v=v===null?r[4]:r[4]*k+v*(1-k);return{time:r[0]+shift,value:v};}).slice(n-1);};
+function render(){
+  candles.setData(rows.map(r=>({time:r[0]+shift,open:r[1],high:r[2],low:r[3],close:r[4]})));
+  line.setData(rows.map(r=>({time:r[0]+shift,value:r[4]})));
+  volume.setData(rows.map(r=>({time:r[0]+shift,value:r[5],color:r[4]>=r[1]?"#26a69a55":"#ef535055"})));
+  ema20.setData(ema(20)); ema50.setData(ema(50)); legend();
+}
+function options(){
+  candles.applyOptions({visible:on.candle}); line.applyOptions({visible:!on.candle});
+  volume.applyOptions({visible:on.volume}); ema20.applyOptions({visible:on.ema20}); ema50.applyOptions({visible:on.ema50});
+  chart.priceScale("right").applyOptions({mode:on.log?1:0});
+  document.querySelectorAll("[data-on]").forEach(b=>{b.classList.toggle("on",!!on[b.dataset.on]);
+    if(b.dataset.on==="candle") b.textContent=on.candle?"Sviečky":"Čiara";});
+  save("chartOptions",on);
+}
+function legend(time){
+  const r=(time&&rows.find(x=>x[0]+shift===time))||rows[rows.length-1];
+  if(!r){$("legend").textContent="";return;}
+  const move=(r[4]/r[1]-1)*100;
+  $("legend").textContent=`${new Date(r[0]*1000).toLocaleString("sk-SK")}  O ${format(r[1])}  H ${format(r[2])}  L ${format(r[3])}  C ${format(r[4])}  ${move>=0?"+":""}${move.toFixed(2)} %  objem $${Math.round(r[5]).toLocaleString("sk-SK")}`;
+}
+async function ask(job){
+  const r=await fetch("/akcia",{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify(Object.assign({pool},job))});
+  const out=await r.json(); if(out.type==="error") throw new Error(out.message); return out;
+}
+let wanted=0;
+async function refresh(fit){
+  const mine=++wanted, f=frame, key="candles:"+pool+":"+f;
+  if(fit){rows=load(key,[]);older=true;render();chart.timeScale().fitContent();$("msg").textContent=rows.length?"":"Načítavam…";}
+  try{
+    const out=await ask({type:"candles",frame:f});
+    if(mine!==wanted) return;
+    const map=new Map(rows.map(r=>[r[0],r])); out.rows.forEach(r=>map.set(r[0],r));
+    const empty=!rows.length; rows=[...map.values()].sort((a,b)=>a[0]-b[0]); render();
+    if(fit&&empty) chart.timeScale().fitContent();
+    save(key,rows.slice(-300)); $("msg").textContent=rows.length?"":"Pre túto mincu zatiaľ nie sú sviečky.";
+  }catch(e){ if(mine!==wanted) return; $("msg").textContent="Zdroj dát je vyťažený, skúšam znova… ("+e.message+")"; if(!rows.length) setTimeout(()=>mine===wanted&&refresh(true),5000); }
+}
+async function history(){
+  if(busy||!older||!rows.length) return; busy=true; const f=frame;
+  try{
+    const out=await ask({type:"candles",frame:f,before:rows[0][0]});
+    if(f===frame){const extra=out.rows.filter(r=>r[0]<rows[0][0]); older=extra.length>0; rows=extra.concat(rows); render();}
+  }catch(e){ $("msg").textContent="Staršiu históriu sa teraz nepodarilo načítať."; }
+  setTimeout(()=>busy=false,3000);
+}
+chart.timeScale().subscribeVisibleLogicalRangeChange(range=>{if(range&&range.from<5) history();});
+chart.subscribeCrosshairMove(p=>legend(p.time));
+setInterval(async()=>{           // živá cena posúva poslednú sviečku
+  if(document.hidden||!rows.length) return;
+  try{
+    const out=await ask({type:"price"}), step=SECONDS[frame], start=out.time-out.time%step;
+    let r=rows[rows.length-1];
+    if(start>r[0]){r=[start,r[4],r[4],r[4],r[4],0];rows.push(r);}
+    r[4]=out.price; r[2]=Math.max(r[2],out.price); r[3]=Math.min(r[3],out.price); render();
+  }catch(e){}
+},5000);
+setInterval(()=>{if(!document.hidden) refresh(false);},60000);
+// kreslenie čiar, uložené pre každú mincu
+const drawings=load("draw:"+pool,{level:[],trend:[]});
+function redraw(){
+  priceLines.forEach(l=>candles.removePriceLine(l)); trends.forEach(s=>chart.removeSeries(s));
+  priceLines=drawings.level.map(price=>candles.createPriceLine({price,color:"#d9a441",lineWidth:1,axisLabelVisible:true}));
+  trends=drawings.trend.map(([a,b])=>{const s=thin("#eef1f6");
+    const near=t=>rows.length?rows.reduce((m,r)=>Math.abs(r[0]-t)<Math.abs(m-t)?r[0]:m,rows[0][0]):t;
+    let x=near(a[0]),y=near(b[0]); if(x===y) return s;
+    s.setData([{time:x+shift,value:a[1]},{time:y+shift,value:b[1]}].sort((m,n)=>m.time-n.time)); return s;});
+}
+chart.subscribeClick(p=>{
+  if(!drawing||!p.point||!p.time) return;
+  const price=(on.candle?candles:line).coordinateToPrice(p.point.y); if(price===null) return;
+  if(drawing==="level") drawings.level.push(price);
+  else if(!first){first=[p.time-shift,price];$("msg").textContent="Ťukni na druhý bod.";return;}
+  else drawings.trend.push([first,[p.time-shift,price]]);
+  save("draw:"+pool,drawings); pick(null); redraw();
+});
+function pick(kind){drawing=kind;first=null;$("msg").textContent=kind?"Ťukni do grafu.":"";
+  document.querySelectorAll("[data-draw]").forEach(b=>b.classList.toggle("on",b.dataset.draw===kind));}
+document.querySelectorAll("[data-draw]").forEach(b=>b.onclick=()=>pick(drawing===b.dataset.draw?null:b.dataset.draw));
+document.querySelectorAll("[data-on]").forEach(b=>b.onclick=()=>{on[b.dataset.on]=!on[b.dataset.on];options();});
+$("clear").onclick=()=>{drawings.level=[];drawings.trend=[];save("draw:"+pool,drawings);pick(null);redraw();};
+$("frames").innerHTML=FRAMES.map(f=>`<button data-f="${f}">${f==="1d"?"D":f}</button>`).join("");
+function choose(f){frame=f;save("chartFrame",f);document.querySelectorAll("[data-f]").forEach(b=>b.classList.toggle("on",b.dataset.f===f));
+  refresh(true).then(redraw);}
+document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>choose(b.dataset.f));
+options(); choose(FRAMES.includes(frame)?frame:"15m");
+</script></body></html>

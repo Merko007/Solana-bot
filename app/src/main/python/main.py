@@ -77,12 +77,17 @@ def wifi_address():
         return "IP-telefónu"
 
 
+shared_limit = None
+
+
 class Cancelled(BaseException):
     """Odhlásenie počas skenu: okamžite opustí aj dlhé čakanie na údaje."""
 
 
 def cancellable_client(stop):
     client = Client()
+    if shared_limit:
+        client._times, client._lock = shared_limit._times, shared_limit._lock
     get, pause = client.transport, client.sleep
 
     def transport(url, timeout):

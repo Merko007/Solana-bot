@@ -108,6 +108,7 @@ def apply(cloud, bundle, view):
 def run(data_dir):
     import main
     from accounts import Accounts
+    from market import Market
     from web import Web
     global _accounts, _running
     _quit.clear()
@@ -117,6 +118,8 @@ def run(data_dir):
     web = Web(os.path.join(main.ROOT, "panel.html"), data_dir, port=PORT)
     web.accounts = accounts
     web.changed = _changed
+    web.market = market = Market()
+    main.shared_limit = market.client        # spoločný limit požiadaviek pre bota aj graf
     web.start()
     try:
         while not _quit.is_set():
@@ -141,6 +144,14 @@ def run(data_dir):
     finally:
         web.server.shutdown()
         web.server.server_close()
+
+
+def delete_account(cloud):
+    """Vymaže údaje účtu z telefónu (z databázy ich maže Android časť)."""
+    def job():
+        _accounts.remove(cloud)
+    _jobs.append(job)
+    _switch.set()
 
 
 def stop():

@@ -1,6 +1,7 @@
 """Kontá uložené iba v tomto telefóne. Každé konto má vlastný priečinok a vlastný simulovaný účet."""
 import json
 import os
+import shutil
 
 from store import _write_atomic
 
@@ -104,6 +105,16 @@ class Accounts:
 
     def logout(self):
         self._enter(None)
+
+    def remove(self, cloud):
+        user = next((u for u in self.users if u.get("cloud") == cloud), None)
+        if not user:
+            return
+        self.forget()
+        shutil.rmtree(self.folder(user["id"]), ignore_errors=True)
+        user.clear()
+        user.update(id="x%d" % len(self.users), name="")     # číslovanie priečinkov ostane
+        self._save()
 
     def job(self, job):
         """Požiadavka z panela: iba odhlásenie. Prihlásenie robí Android časť."""

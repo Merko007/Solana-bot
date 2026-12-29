@@ -9,6 +9,7 @@ import secrets
 import settings
 import threading
 import time
+import urllib.parse
 from engine import levels, sell_line
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -42,6 +43,17 @@ class Web:
         for path in APP_FILES:
             with open(os.path.join(os.path.dirname(page_path), "app", path[1:]), "rb") as f:
                 self.files[path] = f.read()
+        self.pages = {}                    # graf a právne informácie sú dostupné aj bez prihlásenia
+        for path, name in (("/graf", "chart.html"), ("/pravne", "legal.html")):
+            with open(os.path.join(os.path.dirname(page_path), name), encoding="utf-8") as f:
+                self.pages[path] = f.read().replace("__TOKEN__", self.token).encode("utf-8")
+        library = os.path.join(os.path.dirname(page_path), "app", "lc.js")    # sťahuje sa pri zostavení
+        try:
+            with open(library, "rb") as f:
+                self.library = f.read()
+        except OSError:
+            self.library = b""
+        self.market = None
         self.accounts = None               # bez kont (testy) sa panel otvorí priamo
         self.view = False
         self.changed = lambda: None        # volá sa po prihlásení a odhlásení
@@ -162,7 +174,12 @@ class Web:
                 if not self.guard():
                     return
                 logged = not web.accounts or web.accounts.current()
-                if self.path == "/":
+                path = urllib.parse.urlsplit(self.path).path
+                if path in web.pages:
+                    body, kind = web.pages[path], "text/html; charset=utf-8"
+                elif path == "/lc.js":
+                    body, kind = web.library, "text/javascript"
+                elif self.path == "/":
                     body, kind = web.page if logged else web.login_page, "text/html; charset=utf-8"
                 elif self.path in APP_FILES:
                     body, kind = web.files[self.path], APP_FILES[self.path]
@@ -193,7 +210,9 @@ class Web:
                         raise ValueError
                 except ValueError:
                     return self.send_error(400)
-                if web.accounts and job.get("type") == "logout":
+                if web.market and job.get("type") in ("candles", "price"):
+                    out = web.market.job(job)
+                elif web.accounts and job.get("type") == "logout":
                     out = web.accounts.job(job)
                     if out["type"] == "ok":
                         web.changed()

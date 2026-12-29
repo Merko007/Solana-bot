@@ -44,6 +44,14 @@ button.second{background:var(--bg);color:var(--text)}
 #result p{margin-top:8px}.ranges{display:flex;gap:8px;margin-bottom:8px}.ranges button{background:var(--bg);color:var(--mute);padding:7px}.ranges button.on{background:var(--c1);color:#fff}#result h2{margin-top:12px}
 label{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:6px 0;font-size:14px}
 .in{display:flex;align-items:center;gap:6px}.in input{width:90px;margin:0;text-align:right;padding:8px}.in i{font-style:normal;color:var(--mute);width:48px;font-size:13px}
+#chartview{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}
+.ch-head{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;font-size:18px}
+.ch-head button,.ch-bar button{width:auto;margin:0;padding:7px 11px;font-size:13px}
+.ch-head button,.ch-bar button{background:var(--card);color:var(--text)}
+.ch-bar{display:flex;gap:6px;padding:0 12px 6px}.ch-bar button{flex:1;padding:7px 0}.ch-bar button.on{background:var(--c1);color:#fff}
+#ch-info{font-size:11px;color:var(--mute);padding:0 12px;min-height:34px}
+#ch-canvas{flex:1;min-height:0;width:100%;touch-action:none;user-select:none}
+.ch-src{font-size:10px;color:var(--mute);text-align:center;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
 @media (min-width:900px){
 body{max-width:1200px;padding:0 24px 32px 224px}
 header{padding:20px 0 12px}
@@ -162,6 +170,8 @@ uzivatel(d){
   const closed=Object.values(d.stats).reduce((a,x)=>a+x.pnl,0);
   const money=x=>`<b class="${cls(x)}">${sign(x)}</b>`;
   return `<div class="card"><h2>Konto</h2>${table([tr("Prihlásený",`<b>${esc(d.user)}</b>`)],"")}<button type="button" id="logout" class="second">Odhlásiť sa</button></div>
+  <div class="card"><h2>Výpis pre daň</h2><p class="mute">Uzavreté demo obchody za rok v CSV (otvorí ho Excel). Sú to simulované obchody, do priznania nepatria.</p><button type="button" data-report="2026" class="second">Uložiť výpis 2026</button><button type="button" data-report="2027" class="second">Uložiť výpis 2027</button></div>
+  <div class="card"><h2>Právne informácie</h2><p><a href="/pravne" style="color:var(--c1)">Podmienky, ochrana údajov, dane a licencie</a></p><button type="button" id="remove" class="second">Vymazať účet</button></div>
   <div class="card"><h2>Účet</h2>${table([tr("Získané celkom",money(d.profit)+` <span class="mute">(${(d.profit/d.initial*100).toFixed(2)} %)</span>`),tr("z uzavretých obchodov",money(closed)),tr("z otvorených pozícií",money(d.profit-closed)),tr("Vložené spolu",eur(d.initial)),tr("Vybrané spolu",eur(d.withdrawn)),tr("Hodnota teraz",eur(d.equity)),tr("Voľná hotovosť",eur(d.cash)),tr("Uzavreté obchody",d.tradeCount)],"")}</div>
   <div class="card"><h2>Virtuálne peniaze</h2>
   <form id="money"><input name="amount" inputmode="decimal" placeholder="Suma v €"><button value="deposit">Pridať virtuálne peniaze</button><button value="withdraw" class="second">Vybrať virtuálne peniaze</button></form><p id="moneyinfo" class="mute">${esc(moneyText)}</p></div>

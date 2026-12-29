@@ -1,7 +1,9 @@
 """Vyhodnotenie mince na požiadanie a simulovaný nákup za sumu od používateľa."""
 import logging
 import math
+import time
 
+import report
 from api import ApiError, check
 from engine import late_problem, pool_filter, safety_problem, signal_from
 
@@ -168,10 +170,20 @@ def handle(bot, job):
         kind = job.get("type")
         if kind == "search":
             out = search(bot, job.get("text", ""))
+        elif kind == "ohlcv":
+            before = job.get("before")
+            if before is not None and not isinstance(before, (int, float)):
+                raise ApiError("zlý čas")
+            out = {"type": "ohlcv", "rows": bot.client.ohlcv(job.get("pool"), job.get("tf"), before)}
         elif kind == "eval":
             out = evaluate(bot, job.get("pool"), bool(job.get("quick")))
         elif kind in ("deposit", "withdraw"):
             out = virtual_money(bot, job.get("amount"), 1 if kind == "deposit" else -1)
+        elif kind == "report":
+            year = int(job.get("year") or time.localtime().tm_year)
+            with bot.lock:
+                text = report.build(bot.state["trades"], year)
+            out = {"type": "report", "name": "drax-demo-%d.csv" % year, "text": text}
         elif kind == "sell":
             out = sell(bot, job.get("pool"))
         elif kind == "buy":
