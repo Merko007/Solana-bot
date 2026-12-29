@@ -117,7 +117,8 @@ class Web:
             value = p["qty"] * price * (1 - fee)
             positions.append({
                 "pool": key, "fx": p["fx"], "name": p["name"], "kind": p.get("kind", ""), "qty": p["qty"], "entry": p["entry"],
-                "stop": max(p["stop"], sell_line(p, p.get("peak", p["entry"]), cfg)[0]),
+                "free": bool(p.get("free")),
+                "stop": 0 if p.get("free") else max(p["stop"], sell_line(p, p.get("peak", p["entry"]), cfg)[0]),
                 "level1": levels(p)[0], "level2": levels(p)[1],
                 "take": p["take"], "price": price, "value": value,
                 "pnl": value - p["qty"] * p["entry"] - p["entry_fee"],

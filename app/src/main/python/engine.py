@@ -61,8 +61,8 @@ def levels(p):
 def sell_line(p, peak, cfg):
     """Cena, pod ktorou sa predá po poklese, a dôvod. Po zisku 1 sa stráži tesnejšie."""
     first, second = levels(p)
-    if p.get("free"):              # tvoju mincu predávaš sám, bot stráži iba stop
-        return p["stop"], "stop-loss"
+    if p.get("free"):              # tvoju mincu predávaš iba ty
+        return 0.0, ""
     if peak >= p["take"]:          # nad cieľom drží, kým rastie; predá pri prvom poklese
         return peak * (1 - p.get("lock", cfg["lock_trail"])), "klesá po cieli"
     if "lock" in p:                # kúpené podľa teba: pod tvojím obvyklým ziskom sa neponáhľa
@@ -331,7 +331,7 @@ class Bot:
     def replay(self, pool):
         """Po výpadku skontroluje 5 min sviečky, ktoré bot nevidel."""
         p = self.state["positions"].get(pool)
-        if not p or self.clock() - p["scanned_until"] < 600:
+        if not p or p.get("free") or self.clock() - p["scanned_until"] < 600:
             return
         slip = self.cfg["slippage"]
         peak = p.get("peak", p["entry"])
@@ -379,7 +379,7 @@ class Bot:
                 if not d:
                     if not p["missing_since"]:
                         self.commit(lambda: self.state["positions"][pool].update(missing_since=now))
-                    elif now - p["missing_since"] >= 3600:
+                    elif now - p["missing_since"] >= 3600 and not p.get("free"):
                         self.close_position(pool, 0.0, "token zmizol, strata 100 %")
                     continue
                 price = d["price"] / p["fx"]
@@ -390,6 +390,8 @@ class Bot:
                     self.state["prices"][pool] = price
                     self.state["positions"][pool].update(missing_since=0, scanned_until=now, peak=peak)
                 self.commit(mutate)
+                if p.get("free"):          # žiadny automatický predaj, ani stop
+                    continue
                 if d["liquidity"] < p["liquidity"] * 0.5:
                     # likvidita sa vyparila: predaj s oveľa väčším sklzom
                     self.close_position(pool, price * 0.8, "pokles likvidity")

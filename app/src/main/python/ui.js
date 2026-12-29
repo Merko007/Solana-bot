@@ -128,7 +128,7 @@ function levelsOnCharts(app,d){
   for(const p of d.positions){
     const f=app.querySelector(`[data-card="${CSS.escape(p.pool)}"] iframe`);
     if(!f||!p.fx) continue;
-    f.levels=[[p.take*p.fx,"cieľ","#26a69a"],[p.entry*p.fx,"nákup","#93a0b4"],[p.stop*p.fx,"stop","#ef5350"]];
+    f.levels=p.free?[[p.entry*p.fx,"nákup","#93a0b4"]]:[[p.take*p.fx,"cieľ","#26a69a"],[p.entry*p.fx,"nákup","#93a0b4"],[p.stop*p.fx,"stop","#ef5350"]];
     if(f.contentWindow&&f.contentWindow.setLevels) f.contentWindow.setLevels(f.levels);
   }
 }

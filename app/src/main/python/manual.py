@@ -123,7 +123,9 @@ def buy(bot, pool, amount):
         bot.update_day()
         bot.add_position(p, amount, fx, cfg["stop_min"], manual=True)
     bot.load_chart(pool)
-    return {"type": "buy", "message": "Kúpené: %s za %.2f €. Predám sám." % (p["name"], amount)}
+    after = ("Predáš ju iba ty, bot na ňu nesiahne." if learn.settings(bot.state)["myexit"]
+             else "Predá ju bot podľa nastavení.")
+    return {"type": "buy", "message": "Kúpené: %s za %.2f €. %s" % (p["name"], amount, after)}
 
 
 def sell(bot, pool):
@@ -133,6 +135,9 @@ def sell(bot, pool):
         p = bot.state["positions"].get(pool)
         if not p:
             raise ApiError("Túto mincu už nemáš.")
+        if not d and p["missing_since"] and bot.clock() - p["missing_since"] >= 3600:
+            bot.close_position(pool, 0.0, "token zmizol, strata 100 %")     # odpísal si ju sám
+            return {"type": "sell", "message": "Minca zmizla, odpísaná so stratou 100 %."}
         if not d or d["price"] <= 0:
             raise ApiError("Cena nie je dostupná, nepredané.")
         bot.close_position(pool, d["price"] / p["fx"] * (1 - bot.cfg["slippage"]), "predal si ručne")

@@ -135,7 +135,7 @@ function learnCard(l){
     tr("Nákupy podľa teba",`${l.own} · <span class="${cls(l.ownPnl)}">${sign(l.ownPnl)}</span>`)],"")}
     <button type="button" class="${l.buy&&!l.paused?"":"second"}" data-learn="buy" data-on="${l.buy&&!l.paused?"":"1"}">Nakupovať podľa mňa: ${l.buy&&!l.paused?"zapnuté":"vypnuté"}</button>
     <button type="button" class="${l.myexit?"":"second"}" data-learn="myexit" data-on="${l.myexit?"":"1"}">Moje mince predávam sám: ${l.myexit?"áno":"nie"}</button>
-    <p class="mute">Pri „áno“ bot tvoje mince predá iba na stop-losse. Učenie je odhad z podobnosti, zisk nezaručuje.</p></div>`;
+    <p class="mute">Pri „áno“ bot tvoje mince nepredá nikdy, ani pri veľkom páde. Môžeš prísť o celú vloženú sumu. Učenie je odhad z podobnosti, zisk nezaručuje.</p></div>`;
 }
 const PAGES={
 hlavne(d){
@@ -153,7 +153,7 @@ hlavne(d){
     h+=`<div class="card" data-card="${esc(p.pool)}"><div class="head"><div class="row"><h2><span class="dot" style="background:${C[i%5]}"></span>${esc(p.name)} <span class="mute">${esc(p.kind)}</span></h2><b class="${cls(p.pnl)}">${(p.price/p.entry-1)>=0?"+":""}${((p.price/p.entry-1)*100).toFixed(1)} % · ${sign(p.pnl)}</b></div></div>
     ${miniChart(p.pool,p.name)}
     <div class="foot">
-    <div class="row mute"><span>teraz ${num(p.price)}</span><span>nakúpené ${when(p.opened)}</span></div><p class="mute">stop ${num(p.stop)} · nákup ${num(p.entry)} · cieľ ${num(p.take)} €</p><button class="sell" data-sell="${esc(p.pool)}" data-name="${esc(p.name)}">Predať teraz</button></div></div>`;
+    <div class="row mute"><span>teraz ${num(p.price)}</span><span>nakúpené ${when(p.opened)}</span></div><p class="mute">${p.free?`<b>Predávaš ty, bot ju nepredá.</b> nákup ${num(p.entry)} €`:`stop ${num(p.stop)} · nákup ${num(p.entry)} · cieľ ${num(p.take)} €`}</p><button class="sell" data-sell="${esc(p.pool)}" data-name="${esc(p.name)}">Predať teraz</button></div></div>`;
   });
   return h;
 },

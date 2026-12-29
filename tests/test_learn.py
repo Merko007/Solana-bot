@@ -50,18 +50,23 @@ class LearnTest(unittest.TestCase):
         manual.set_learning(self.bot, "buy", True)
         self.assertFalse(learn.paused(self.bot.state))
 
-    def test_my_own_sales_are_left_to_me(self):
-        manual.set_learning(self.bot, "myexit", True)
+    def test_my_coins_are_never_sold_by_bot(self):
         manual.buy(self.bot, POOL, 20)
-        for factor in (1.5, 0.7):              # rast aj veľký pokles z vrcholu, stále nad stopom
-            self.fake.now += 4000
+        manual.set_learning(self.bot, "myexit", True)      # platí aj pre už kúpené
+        for factor, liquidity in ((1.5, 400000), (0.2, 400000), (1.0, 1000)):
+            self.fake.now += 4000                          # aj po výpadku a po časovom limite
             self.fake.price *= factor
-            self.bot.state["positions"][POOL]["scanned_until"] = self.fake.now
+            self.fake.liq = liquidity
+            self.bot.check_exits()
+        self.fake.gone = True
+        for _ in range(2):
+            self.fake.now += 4000
             self.bot.check_exits()
         self.assertIn(POOL, self.bot.state["positions"])
-        self.fake.price *= 0.5
-        self.bot.check_exits()
-        self.assertEqual(self.bot.state["trades"][-1]["reason"], "stop-loss")
+        self.assertEqual(self.bot.state["trades"], [])
+        self.fake.gone = False
+        manual.sell(self.bot, POOL)
+        self.assertEqual(self.bot.state["trades"][-1]["reason"], "predal si ručne")
 
 
 if __name__ == "__main__":
