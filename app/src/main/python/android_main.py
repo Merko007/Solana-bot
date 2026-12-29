@@ -120,7 +120,10 @@ def run(data_dir):
     web.changed = _changed
     web.market = market = Market()
     main.shared_limit = market.client        # spoločný limit požiadaviek pre bota aj graf
-    web.start()
+    os.makedirs(data_dir, exist_ok=True)
+    pin = main.wifi_pin(data_dir)            # počítač v domácej Wi-Fi sa prihlási PIN-om
+    web.wifi = lambda: {"url": "http://%s:%d" % (main.wifi_address(), PORT), "pin": pin}
+    web.start(pin)
     try:
         while not _quit.is_set():
             _switch.clear()

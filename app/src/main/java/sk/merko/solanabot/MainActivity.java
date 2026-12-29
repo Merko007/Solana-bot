@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
                     view.loadData("<body style='background:#0b0e13;color:#fff;font:18px sans-serif;"
                             + "padding:40px;text-align:center'>Spúšťam bota…</body>",
                             "text/html; charset=utf-8", null);
-                    handler.postDelayed(() -> web.loadUrl(start), 1500);
+                    handler.postDelayed(() -> web.loadUrl(start), 300);
                 }
             }
         });

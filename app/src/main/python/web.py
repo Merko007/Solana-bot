@@ -1,4 +1,4 @@
-"""Grafický panel dostupný len z tohto telefónu. Požiadavky menia iba simulovaný účet."""
+"""Grafický panel v telefóne, s PIN-om aj pre počítač v domácej sieti. Požiadavky menia iba simulovaný účet."""
 import base64
 import csv
 import ipaddress
@@ -11,6 +11,7 @@ import threading
 import time
 import urllib.parse
 from engine import levels, sell_line
+from store import _write_atomic
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 8766
@@ -75,7 +76,14 @@ class Web:
                         continue
         except OSError:
             pass
-        self.payload = b"{}"
+        # posledný známy stav sa ukáže hneď po otvorení, kým bot nenadviaže spojenie
+        self.saved = os.path.join(data_dir, "panel.json")
+        try:
+            with open(self.saved, "rb") as f:
+                self.payload = f.read()
+            self.cached_view = json.loads(self.payload).get("view")
+        except (OSError, ValueError, AttributeError):
+            self.payload, self.cached_view = b"{}", None
 
     def record(self, ts, equity):
         if self.history and ts - self.history[-1][0] < 900:
@@ -94,6 +102,9 @@ class Web:
 
     def _update(self, bot, note):
         st, cfg, now = bot.state, bot.cfg, bot.clock()
+        # pri štarte neprepísať uložený stav cenami, ktoré ešte nie sú načítané
+        if note and bot.connection == "ešte nepripojené" and self.cached_view == self.view:
+            return
         equity, fee = bot.equity(), cfg["fee_rate"]
         if bot.connection.startswith("OK") and (not st["positions"] or bot.tickers):
             self.record(now, equity)
@@ -102,7 +113,7 @@ class Web:
             price = bot.price(key)
             value = p["qty"] * price * (1 - fee)
             positions.append({
-                "pool": key, "name": p["name"], "kind": p.get("kind", ""), "qty": p["qty"], "entry": p["entry"],
+                "pool": key, "fx": p["fx"], "name": p["name"], "kind": p.get("kind", ""), "qty": p["qty"], "entry": p["entry"],
                 "stop": max(p["stop"], sell_line(p, p.get("peak", p["entry"]), cfg)[0]),
                 "level1": levels(p)[0], "level2": levels(p)[1],
                 "take": p["take"], "price": price, "value": value,
@@ -121,11 +132,16 @@ class Web:
             "profit": equity + st.get("withdrawn", 0) - st["initial_capital"],
             "dayLoss": bot.daily_loss(), "dayLeft": bot.daily_remaining(),
             "halted": st["day"]["halted"], "maxPositions": cfg["max_positions"],
-            "wifi": self.wifi, "watched": len(bot.pairs), "watch": getattr(bot, "watch", []), "scan": bot.scan_info,
+            "wifi": self.wifi() if callable(self.wifi) else self.wifi, "watched": len(bot.pairs), "watch": getattr(bot, "watch", []), "scan": bot.scan_info,
             "positions": positions, "signals": signals,
             "settings": settings.current(cfg),
             "stats": stats(st["trades"]), "trades": st["trades"][-20:][::-1], "tradeCount": len(st["trades"]),
             "history": self.history + [[now, equity]]}).encode("utf-8")
+        if bot.connection.startswith("OK"):
+            try:
+                _write_atomic(self.saved, self.payload.decode("utf-8"))
+            except OSError as e:
+                logging.getLogger("bot").warning("Uloženie panela: %s", e)
 
     def authorized(self, address, header):
         """Počítač v tej istej Wi-Fi musí poznať PIN; po 10 omyloch 10 minút pauza."""

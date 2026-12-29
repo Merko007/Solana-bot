@@ -438,9 +438,11 @@ class Bot:
 
     def scan(self):
         cfg, now = self.cfg, self.clock()
+        fx = self.client.eurusd()      # rýchla odpoveď: spojenie funguje
+        self.connection = "OK (online)"
+        self.on_update()
         for pool in list(self.state["positions"]):
             self.load_chart(pool)      # grafy kúpených mincí ako prvé
-        fx = self.client.eurusd()
         found = {}
         for page in (1, 2):
             for p in self.client.trending(page):

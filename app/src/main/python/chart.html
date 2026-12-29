@@ -14,6 +14,7 @@ button.on{background:#3987e5;border-color:#3987e5}
 #msg{padding:4px 10px;color:#d9a441;font-size:12px;flex:none}
 button.on{background:#2a6fca}
 :focus-visible{outline:3px solid #7ab8ff;outline-offset:2px}
+.embed header{display:none}.embed nav{padding:4px 0}.embed button{padding:5px 9px;font-size:13px}.embed #legend,.embed #msg{padding-left:0}.embed #chart{touch-action:pan-y}
 </style></head><body>
 <header><button id="back">← Späť</button><h1 id="title"></h1></header>
 <nav id="frames"></nav>
@@ -28,7 +29,8 @@ button.on{background:#2a6fca}
 <script>
 const TOKEN="__TOKEN__", $=id=>document.getElementById(id);
 $("back").onclick=()=>{if(parent!==window&&parent.closeView)parent.closeView();else location.replace("/");};
-const q=new URLSearchParams(location.search), pool=q.get("pool")||"";
+const q=new URLSearchParams(location.search), pool=q.get("pool")||"", embed=q.has("embed");
+if(embed) document.body.className="embed";
 $("title").textContent=q.get("name")||"Graf";
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -39,6 +41,7 @@ const shift=-new Date().getTimezoneOffset()*60;                       // časov�
 const chart=LightweightCharts.createChart($("chart"),{autoSize:true,
   layout:{background:{color:"#0b0e13"},textColor:"#93a0b4",attributionLogo:false},
   grid:{vertLines:{color:"#1a2029"},horzLines:{color:"#1a2029"}},
+  handleScroll:{vertTouchDrag:!embed},
   crosshair:{mode:LightweightCharts.CrosshairMode.Normal},
   rightPriceScale:{borderColor:"#262d3a"},timeScale:{borderColor:"#262d3a",timeVisible:true}});
 const format=p=>p>=1?p.toFixed(4):p.toPrecision(4);
@@ -77,14 +80,15 @@ async function ask(job){
 let wanted=0;
 async function refresh(fit){
   const mine=++wanted, f=frame, key="candles:"+pool+":"+f;
-  if(fit){rows=load(key,[]);older=true;render();chart.timeScale().fitContent();$("msg").textContent=rows.length?"":"Načítavam…";}
+  if(fit){rows=load(key,[]);older=true;render();chart.timeScale().fitContent();$("msg").textContent=rows.length?"":"Načítavam…";
+    if(rows.length&&Date.now()-load("candlesAt:"+pool+":"+f,0)<60000) return;}       // čerstvé, netreba sťahovať
   try{
     const out=await ask({type:"candles",frame:f});
     if(mine!==wanted) return;
     const map=new Map(rows.map(r=>[r[0],r])); out.rows.forEach(r=>map.set(r[0],r));
     const empty=!rows.length; rows=[...map.values()].sort((a,b)=>a[0]-b[0]); render();
     if(fit&&empty) chart.timeScale().fitContent();
-    save(key,rows.slice(-500)); $("msg").textContent=rows.length?"":"Pre túto mincu zatiaľ nie sú sviečky.";
+    save(key,rows.slice(-500)); save("candlesAt:"+pool+":"+f,Date.now()); $("msg").textContent=rows.length?"":"Pre túto mincu zatiaľ nie sú sviečky.";
   }catch(e){ if(mine!==wanted) return; $("msg").textContent=rows.length?"":"Načítavam…"; if(!rows.length) setTimeout(()=>mine===wanted&&refresh(true),3000); }
 }
 async function history(){
@@ -106,7 +110,7 @@ setInterval(async()=>{           // živá cena posúva poslednú sviečku
     r[4]=out.price; r[2]=Math.max(r[2],out.price); r[3]=Math.min(r[3],out.price); render();
   }catch(e){}
 },5000);
-setInterval(()=>{if(!document.hidden) refresh(false);},60000);
+setInterval(()=>{if(!document.hidden) refresh(false);},embed?180000:60000);
 // kreslenie čiar, uložené pre každú mincu
 const drawings=load("draw:"+pool,{level:[],trend:[]});
 function redraw(){
@@ -140,5 +144,11 @@ $("chart").addEventListener("keydown",e=>{
   const move={ArrowLeft:[-w/10,-w/10],ArrowRight:[w/10,w/10],"+":[w/10,-w/10],"-":[-w/10,w/10]}[e.key];
   if(move){e.preventDefault();t.setVisibleLogicalRange({from:r.from+move[0],to:r.to+move[1]});}
 });
+let levelLines=[];
+window.setLevels=list=>{
+  levelLines.forEach(l=>candles.removePriceLine(l));
+  levelLines=list.map(([price,title,color])=>candles.createPriceLine({price,title,color,lineWidth:1,lineStyle:2,axisLabelVisible:true}));
+};
+if(frameElement&&frameElement.levels) setLevels(frameElement.levels);
 options(); choose(FRAMES.includes(frame)?frame:"15m");
 </script></body></html>

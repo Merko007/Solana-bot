@@ -57,6 +57,7 @@ main>.tiles{grid-template-columns:repeat(4,1fr)}
 }
 button{background:#2a6fca}button.icon{background:var(--card)}button.sell{background:var(--down)}button.second,button.pick,.ranges button{background:var(--bg)}.ranges button.on{background:#2a6fca}
 :focus-visible{outline:3px solid #7ab8ff;outline-offset:2px}
+.mini{width:100%;height:440px;border:0;display:block;margin:8px 0;border-radius:10px;background:var(--bg)}
 </style></head><body>
 <header><div><strong class="brand">DRAX</strong><h1 id="title">Hlavné</h1><small class="demo">DEMO</small></div>
 <button class="icon" id="open" aria-label="Vyhľadať mincu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button></header>
@@ -133,12 +134,10 @@ hlavne(d){
   h+=`<div class="card"><h2>Hodnota portfólia</h2>${line(d.history,"var(--c1)",[])}</div>`;
   h+=`<div class="card"><h2>Kde sú peniaze</h2>${donut(d.positions.map((p,i)=>({n:p.name,v:p.value,c:C[i%5]})).concat([{n:"Hotovosť",v:d.cash,c:"var(--cash)"}]))}</div>`;
   d.positions.forEach((p,i)=>{
-    const pts=p.candles.map(c=>[c[0]+300,c[1]]).filter(c=>c[0]<d.updated);
-    if(!pts.length) pts.push([Math.min(p.opened,d.updated-1),p.entry]);
-    pts.push([d.updated,p.price]);
-    h+=`<div class="card"><div class="row"><h2><span class="dot" style="background:${C[i%5]}"></span>${esc(p.name)} <span class="mute">${esc(p.kind)}</span></h2><b class="${cls(p.pnl)}">${(p.price/p.entry-1)>=0?"+":""}${((p.price/p.entry-1)*100).toFixed(1)} % · ${sign(p.pnl)}</b></div>
-    ${line(pts,C[i%5],[{v:p.take,n:"cieľ "+num(p.take),c:"var(--up)"},{v:p.entry,n:"nákup "+num(p.entry),c:"var(--mute)"},{v:p.level1,n:"zisk 1",c:"var(--c4)"},{v:p.level2,n:"zisk 2",c:"var(--c4)"},{v:p.stop,n:"stop "+num(p.stop),c:"var(--down)"}])}
-    <div class="row mute"><span>teraz ${num(p.price)}</span><span>nakúpené ${when(p.opened)}</span></div><button type="button" class="second" data-chart="${esc(p.pool)}" data-name="${esc(p.name)}">Graf s históriou</button><button class="sell" data-sell="${esc(p.pool)}" data-name="${esc(p.name)}">Predať teraz</button></div>`;
+    h+=`<div class="card" data-card="${esc(p.pool)}"><div class="head"><div class="row"><h2><span class="dot" style="background:${C[i%5]}"></span>${esc(p.name)} <span class="mute">${esc(p.kind)}</span></h2><b class="${cls(p.pnl)}">${(p.price/p.entry-1)>=0?"+":""}${((p.price/p.entry-1)*100).toFixed(1)} % · ${sign(p.pnl)}</b></div></div>
+    ${miniChart(p.pool,p.name)}
+    <div class="foot">
+    <div class="row mute"><span>teraz ${num(p.price)}</span><span>nakúpené ${when(p.opened)}</span></div><p class="mute">stop ${num(p.stop)} · nákup ${num(p.entry)} · cieľ ${num(p.take)} €</p><button class="sell" data-sell="${esc(p.pool)}" data-name="${esc(p.name)}">Predať teraz</button></div></div>`;
   });
   return h;
 },
@@ -164,7 +163,6 @@ uzivatel(d){
   const closed=Object.values(d.stats).reduce((a,x)=>a+x.pnl,0);
   const money=x=>`<b class="${cls(x)}">${sign(x)}</b>`;
   return `<div class="card"><h2>Konto</h2>${table([tr("Prihlásený",`<b>${esc(d.user)}</b>`)],"")}<button type="button" id="logout" class="second">Odhlásiť sa</button><button type="button" id="remove" class="second">Vymazať účet</button></div>
-  <div class="card"><h2>Výpis pre daň</h2><p class="mute">Uzavreté demo obchody za rok v CSV (otvorí ho Excel). Sú to simulované obchody, do priznania nepatria.</p><button type="button" data-report="2026" class="second">Uložiť výpis 2026</button><button type="button" data-report="2027" class="second">Uložiť výpis 2027</button></div>
   <div class="card"><h2>Účet</h2>${table([tr("Získané celkom",money(d.profit)+` <span class="mute">(${(d.profit/d.initial*100).toFixed(2)} %)</span>`),tr("z uzavretých obchodov",money(closed)),tr("z otvorených pozícií",money(d.profit-closed)),tr("Vložené spolu",eur(d.initial)),tr("Vybrané spolu",eur(d.withdrawn)),tr("Hodnota teraz",eur(d.equity)),tr("Voľná hotovosť",eur(d.cash)),tr("Uzavreté obchody",d.tradeCount)],"")}</div>
   <div class="card"><h2>Virtuálne peniaze</h2>
   <form id="money"><input name="amount" inputmode="decimal" placeholder="Suma v €" aria-label="Suma v eurách"><button value="deposit">Pridať virtuálne peniaze</button><button value="withdraw" class="second">Vybrať virtuálne peniaze</button></form><p id="moneyinfo" class="mute">${esc(moneyText)}</p></div>
@@ -172,8 +170,8 @@ uzivatel(d){
   ${field("size","Suma na mincu","% účtu")}${field("risk","Riziko na obchod","%")}${field("daily","Denný limit straty","%")}${field("target","Cieľ","%")}${field("trail","Predaj pri poklese","%")}${field("lock","Po zisku 1 pri poklese","%")}${field("max","Najviac pozícií","ks")}
   <button>Uložiť nastavenia</button></form><p id="saved" class="mute">${esc(savedText)}</p>
   <p class="mute">Ak je riziko nízke, bot kúpi za menej než je suma na mincu. „Predaj pri poklese“ určuje aj stop.</p></div>
-  <div class="card"><h2>Notebook a PC</h2>${d.wifi?table([tr("Adresa",esc(d.wifi.url)),tr("Meno","bot"),tr("PIN",`<b>${esc(d.wifi.pin)}</b>`)],""):'<p class="mute">Vypnuté. V aplikácii je panel dostupný len v tomto telefóne.</p>'}</div>
-  <div class="card"><h2>Spojenie</h2>${table([tr("Stav",esc(d.connection)),tr("Posledný sken",esc(d.scan||"prebieha..."))],"")}</div>
+  <div class="card"><h2>Spojenie</h2>${table([tr("Stav",esc(d.connection)),tr("Posledný sken",esc(d.scan||"prebieha..."))].concat(d.wifi?[tr("Z PC v tej istej Wi-Fi",esc(d.wifi.url)),tr("Meno a PIN",`bot · <b>${esc(d.wifi.pin)}</b>`)]:[]),"")}</div>
+  <div class="card"><h2>Výpis pre daň</h2><p class="mute">Uzavreté demo obchody za rok v CSV (otvorí ho Excel). Sú to simulované obchody, do priznania nepatria.</p><button type="button" data-report="2026" class="second">Uložiť výpis 2026</button><button type="button" data-report="2027" class="second">Uložiť výpis 2027</button></div>
   <p class="mute" style="margin-top:12px">Žiadna peňaženka ani skutočné peniaze nie sú pripojené. Seed frázu nikdy nikam nezadávaj.</p>
   <p style="text-align:center;font-size:12px;margin-top:20px"><a href="/pravne" style="color:var(--mute)">Právne informácie</a></p>`;
 }};
@@ -197,22 +195,25 @@ function draw(d){
   if(tab()==="uzivatel"&&dirty&&document.getElementById("settings")) return;
   const t=tab(), age=Date.now()/1000-d.updated;
   let h="";
-  if(age>300) h+=`<div class="warn">Údaje sa neobnovujú. Bot možno nebeží, zavri aplikáciu a otvor ju znova.</div>`;
-  if(d.connection!=="OK (online)") h+=`<div class="warn">Spojenie: ${esc(d.connection)}</div>`;
+  if(age>300&&Date.now()-opened>90000) h+=`<div class="warn">Údaje sa neobnovujú. Bot možno nebeží, zavri aplikáciu a otvor ju znova.</div>`;
+  if(d.connection!=="OK (online)"&&d.connection!=="ešte nepripojené") h+=`<div class="warn">Spojenie: ${esc(d.connection)}</div>`;
   if(d.view) h+=`<div class="warn">Obchoduje iné tvoje zariadenie, tu účet iba vidíš.<button type="button" id="takeover">Obchodovať tu</button></div>`;
   if(d.halted) h+=`<div class="warn">Dosiahnutý denný limit straty. Dnes bez nových nákupov.</div>`;
   const app=document.getElementById("app");
-  app.dataset.tab=t; app.innerHTML=h+PAGES[t](d);
+  render(app,t,h+PAGES[t](d));
+  levelsOnCharts(app,d);
   document.getElementById("title").textContent=TITLES[t];
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.tab===t));
 }
 window.addEventListener("hashchange",()=>{dirty=false;savedText="";moneyText="";if(last)draw(last);scrollTo(0,0);});
 let last=null;
+const opened=Date.now();
 async function load(){
   try{const d=await (await fetch("/stav",{cache:"no-store"})).json(); if(d.updated){last=d;draw(d);}}
   catch(e){ if(last){last.connection="bot neodpovedá";draw(last);} }
 }
 load(); setInterval(load,10000);
+const early=setInterval(()=>{if(last) clearInterval(early); else load();},300);   // po štarte netreba čakať 10 s
 if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
 /*UI*/
 </script></body></html>

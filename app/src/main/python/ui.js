@@ -4,7 +4,10 @@ const box=id=>document.getElementById(id);
 const pct=x=>`<b class="${cls(x)}">${x>=0?"+":""}${x.toFixed(1)} %</b>`;
 async function send(job,quiet){
   const mine=++latest;
-  if(!quiet) box("result").innerHTML='<p class="mute">Pracujem…</p>';
+  if(!quiet){
+    if(job.type==="eval") sheetChart(job.pool);
+    else{box("result").dataset.pool="";box("result").innerHTML='<p class="mute">Pracujem…</p>';}
+  }
   try{
     const r=await fetch("/akcia",{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify(job)});
     if(!r.ok) throw 0;
@@ -13,6 +16,7 @@ async function send(job,quiet){
     if(job.type==="eval"&&!job.quick&&out.type==="error"){
       box("more").textContent="Kontrolu sa nepodarilo doplniť: "+out.message; return;
     }
+    if(job.type==="eval"&&out.type==="error"&&box("rbody")){box("rbody").innerHTML=`<p class="down">${esc(out.message)}</p>`;return;}
     show(out);
     if(out.type==="buy"||out.type==="sell") load();
     if(out.type==="eval"&&out.quick) send({type:"eval",pool:out.pool},true);
@@ -21,6 +25,7 @@ async function send(job,quiet){
 const usd=x=>"$"+Math.round(x).toLocaleString("sk-SK");
 function show(r){
   const out=box("result");
+  if(r.type!=="eval") out.dataset.pool="";
   if(r.type==="error"){out.innerHTML=`<p class="down">${esc(r.message)}</p>`;return;}
   if(r.type==="buy"||r.type==="sell"){out.innerHTML=`<p class="up">${esc(r.message)}</p>`;return;}
   if(r.type==="search"){
@@ -31,10 +36,9 @@ function show(r){
   }
   const typed=box("amount")&&chosen&&chosen.pool===r.pool?box("amount").value:"";
   chosen=r;
-  prefetch(r.pool);
-  out.innerHTML=`<h2 class="${r.yes?"up":"down"}">${esc(r.name)}: ${r.yes?"ÁNO, spĺňa pravidlá":"NIE, neodporúčam"}${r.quick?" (predbežne)":""}</h2>
-    <button type="button" data-chart="${esc(r.pool)}" data-name="${esc(r.name)}">Graf s históriou</button>
-    <p class="mute" id="more">${r.quick?"Dopĺňam kontrolu tokenu…":""}</p>
+  sheetChart(r.pool,r.name);
+  box("rhead").innerHTML=`<h2 class="${r.yes?"up":"down"}">${esc(r.name)}: ${r.yes?"ÁNO, spĺňa pravidlá":"NIE, neodporúčam"}${r.quick?" (predbežne)":""}</h2>`;
+  box("rbody").innerHTML=`<p class="mute" id="more">${r.quick?"Dopĺňam kontrolu tokenu…":""}</p>
     <p>$${num(r.usd)} · 1 h ${pct(r.change1)} · 24 h ${pct(r.change)}${r.own===null?"":"<br>Tvoja pozícia: "+pct(r.own)}</p>
     <p class="mute">likvidita ${usd(r.liquidity)}</p>
     ${r.pro.map(t=>`<p class="up">✓ ${esc(t)}</p>`).join("")}${r.con.map(t=>`<p class="down">✗ ${esc(t)}</p>`).join("")}
@@ -57,7 +61,10 @@ box("app").addEventListener("click",e=>{
   openSheet();
 });
 function openSheet(){box("sheet").hidden=false;document.body.style.overflow="hidden";box("sheet").scrollTop=0;}
-function closeSheet(){box("sheet").hidden=true;document.body.style.overflow="";}
+function closeSheet(){
+  box("sheet").hidden=true;document.body.style.overflow="";
+  const c=box("rchart"); if(c){c.innerHTML="";box("result").dataset.pool="";c.id="";}   // zavretý graf nič nesťahuje
+}
 box("app").addEventListener("input",e=>{if(e.target.closest("#settings,#money")) dirty=true;});
 box("app").addEventListener("submit",async e=>{
   if(e.target.id!=="settings") return;
@@ -101,12 +108,37 @@ box("q").oninput=()=>{
   if(t.length>=3) timer=setTimeout(()=>send({type:"search",text:t},true),500);
 };
 
-// vlastný graf aplikácie
-document.addEventListener("click",e=>{
-  const b=e.target.closest("[data-chart]");
-  if(b) openView("/graf?pool="+encodeURIComponent(b.dataset.chart)+"&name="+encodeURIComponent(b.dataset.name||""));
-});
-// graf a právne informácie sa otvárajú cez panel, takže Späť ho vráti presne tam, kde bol
+// graf je vidno hneď, bez ďalšieho ťukania
+function miniChart(pool,name){
+  return `<iframe class="mini" loading="lazy" title="Graf ${esc(name||"mince")}" src="/graf?embed=1&pool=${encodeURIComponent(pool)}"></iframe>`;
+}
+// pri obnovení údajov sa grafy nechajú na mieste, mení sa iba text okolo nich
+function render(app,t,html){
+  const next=document.createElement("div"); next.innerHTML=html;
+  const shape=n=>[...n.children].map(c=>c.dataset.card||c.className).join("|");
+  if(app.dataset.tab===t&&next.querySelector("[data-card]")&&shape(app)===shape(next)){
+    const fresh=[...next.children];
+    [...app.children].forEach((old,i)=>{
+      if(!old.dataset.card) return old.replaceWith(fresh[i]);
+      for(const part of [".head",".foot"]) old.querySelector(part).innerHTML=fresh[i].querySelector(part).innerHTML;
+    });
+  }else{app.dataset.tab=t;app.innerHTML=html;}
+}
+function levelsOnCharts(app,d){
+  for(const p of d.positions){
+    const f=app.querySelector(`[data-card="${CSS.escape(p.pool)}"] iframe`);
+    if(!f||!p.fx) continue;
+    f.levels=[[p.take*p.fx,"cieľ","#26a69a"],[p.entry*p.fx,"nákup","#93a0b4"],[p.stop*p.fx,"stop","#ef5350"]];
+    if(f.contentWindow&&f.contentWindow.setLevels) f.contentWindow.setLevels(f.levels);
+  }
+}
+function sheetChart(pool,name){
+  const out=box("result");
+  if(out.dataset.pool===pool&&box("rchart")) return;
+  out.dataset.pool=pool;
+  out.innerHTML=`<div id="rhead"></div><div id="rchart">${miniChart(pool,name)}</div><div id="rbody"><p class="mute">Pracujem…</p></div>`;
+}
+// právne informácie sa otvárajú cez panel, takže Späť ho vráti presne tam, kde bol
 function openView(url){
   closeView();
   const f=document.createElement("iframe"); f.id="view"; f.src=url; f.title="Drax";
@@ -119,27 +151,6 @@ document.addEventListener("click",e=>{
   const a=e.target.closest('a[href^="/pravne"]');
   if(a){e.preventDefault();openView(a.getAttribute("href"));}
 });
-// sviečky sa pripravia vopred, aby sa graf ukázal hneď po ťuknutí
-const wantedCharts=new Set();
-async function prefetch(pool){
-  let frame="15m";
-  try{frame=JSON.parse(localStorage.getItem("chartFrame"))||frame;
-    if(Date.now()-localStorage.getItem("candlesAt:"+pool+":"+frame)<300000) return false;}catch(e){}
-  const key=pool+":"+frame;
-  if(wantedCharts.has(key)) return false;
-  wantedCharts.add(key);
-  try{
-    const r=await fetch("/akcia",{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify({type:"candles",pool,frame,prefetch:true})});
-    const out=await r.json();
-    if(out.type==="candles"){localStorage.setItem("candles:"+key,JSON.stringify(out.rows.slice(-500)));localStorage.setItem("candlesAt:"+key,Date.now());}
-  }catch(e){}
-  wantedCharts.delete(key);
-  return true;
-}
-setInterval(async()=>{
-  if(document.hidden||box("view")||!last||!last.positions) return;
-  for(const p of last.positions) if(await prefetch(p.pool)) break;
-},15000);
 document.addEventListener("click",async e=>{
   if(e.target.closest("#remove")&&window.Drax) return Drax.deleteAccount();
   const b=e.target.closest("[data-report]");
