@@ -95,6 +95,35 @@ final class Cloud {
         }).addOnFailureListener(failed::accept);
     }
 
+    /** Zmaže účet v databáze, prihlasovacie konto aj údaje v telefóne. */
+    static void delete(Runnable done, Consumer<Exception> failed) {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        String uid = python().callAttr("cloud_uid").toString();
+        if (user == null || !user.getUid().equals(uid)) {
+            failed.accept(new IllegalStateException("Najprv sa odhlás, znova prihlás a skús to ešte raz."));
+            return;
+        }
+        stop();
+        account(uid).delete()
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        throw task.getException();
+                    }
+                    return user.delete();
+                })
+                .addOnSuccessListener(x -> {
+                    FirebaseAuth.getInstance().signOut();
+                    python().callAttr("delete_account", uid);
+                    start();
+                    whenApplied(done);
+                })
+                .addOnFailureListener(error -> {
+                    lastSent = "";
+                    start();
+                    failed.accept(error);
+                });
+    }
+
     /** Volá služba na pozadí: sleduje zmeny a posiela účet raz za minútu. */
     static void start() {
         if (!running) {

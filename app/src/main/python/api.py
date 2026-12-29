@@ -186,27 +186,6 @@ class Client:
         except (KeyError, TypeError, ValueError, IndexError) as e:
             raise ApiError("zlá história: %s" % e)
 
-    TIMEFRAMES = {"1m": ("minute", 1), "5m": ("minute", 5), "15m": ("minute", 15),
-                  "1h": ("hour", 1), "4h": ("hour", 4), "1D": ("day", 1)}
-
-    def ohlcv(self, pool, timeframe, before=None):
-        """Sviečky pre graf v aplikácii [čas, otvorenie, max, min, zatvorenie, objem], od najstaršej."""
-        if timeframe not in self.TIMEFRAMES:
-            raise ApiError("neznámy interval")
-        unit, step = self.TIMEFRAMES[timeframe]
-        path = "pools/%s/ohlcv/%s?aggregate=%d&limit=1000&currency=usd" % (check(pool), unit, step)
-        if before:
-            path += "&before_timestamp=%d" % int(before)
-
-        def load():
-            reply = self._gecko(path)
-            try:
-                return sorted([int(r[0])] + [float(x) for x in r[1:6]]
-                              for r in reply["data"]["attributes"]["ohlcv_list"])
-            except (KeyError, TypeError, ValueError, IndexError) as e:
-                raise ApiError("zlé sviečky: %s" % e)
-        return self._cached(("ohlcv", path), 20, load)
-
     def candles(self, pool, minutes, now):
         """Iba uzavreté sviečky, od najstaršej."""
         data = self._gecko("pools/%s/ohlcv/minute?aggregate=%d&limit=1000&currency=usd"

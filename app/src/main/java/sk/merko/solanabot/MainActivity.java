@@ -25,6 +25,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import androidx.credentials.CreateCredentialResponse;
 import androidx.credentials.CreatePasswordRequest;
@@ -44,12 +45,15 @@ import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException;
 import com.google.firebase.auth.FirebaseAuthInvalidUserException;
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException;
 import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.GoogleAuthProvider;
 
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.Executor;
 
 /** Okno s panelom bota. */
@@ -57,6 +61,8 @@ public class MainActivity extends Activity {
     private static final String PANEL = "http://127.0.0.1:8767/";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView web;
+    private String start = PANEL;
+    private String fileText = "";
 
     @Override
     protected void onCreate(Bundle state) {
@@ -98,7 +104,7 @@ public class MainActivity extends Activity {
                     view.loadData("<body style='background:#0b0e13;color:#fff;font:18px sans-serif;"
                             + "padding:40px;text-align:center'>Spúšťam bota…</body>",
                             "text/html; charset=utf-8", null);
-                    handler.postDelayed(() -> web.loadUrl(PANEL), 1500);
+                    handler.postDelayed(() -> web.loadUrl(start), 1500);
                 }
             }
         });
@@ -132,6 +138,35 @@ public class MainActivity extends Activity {
             }
 
             @JavascriptInterface
+            public void saveFile(String name, String text) {
+                runOnUiThread(() -> {
+                    fileText = text;
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE)
+                            .setType("text/csv")
+                            .putExtra(Intent.EXTRA_TITLE, name), 2);
+                });
+            }
+
+            @JavascriptInterface
+            public void deleteAccount() {
+                runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this)
+                        .setIcon(R.drawable.icon)
+                        .setTitle("Vymazať účet?")
+                        .setMessage("Účet, obchody a prihlasovacie konto sa natrvalo zmažú.")
+                        .setPositiveButton("Vymazať", (d, w) -> Cloud.delete(() -> web.loadUrl(PANEL),
+                                error -> new AlertDialog.Builder(MainActivity.this)
+                                        .setTitle("Vymazanie zlyhalo")
+                                        .setMessage(error instanceof FirebaseAuthRecentLoginRequiredException
+                                                ? "Odhlás sa, znova prihlás a skús to ešte raz."
+                                                : explain(error))
+                                        .setPositiveButton("OK", null)
+                                        .show()))
+                        .setNegativeButton("Zrušiť", null)
+                        .show());
+            }
+
+            @JavascriptInterface
             public void takeOver() {
                 runOnUiThread(() -> Cloud.takeOver(() -> web.loadUrl(PANEL), MainActivity.this::failed));
             }
@@ -148,7 +183,168 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
         }
         askForBattery();
-        web.loadUrl(PANEL);
+        // skúška po zostavení otvára priamo graf zadanej adresy
+        String chart = getIntent().getStringExtra("chart");
+        if (chart != null && chart.matches("[1-9A-HJ-NP-Za-km-z]{32,44}")) {
+            start = PANEL + "graf?name=Graf&pool=" + chart;
+        }
+        web.loadUrl(start);
+    }
+
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("window.goBack?goBack():false", handled -> {
+            if ("true".equals(handled)) {
+                return;
+            }
+            if (web.canGoBack()) {
+                web.goBack();
+            } else {
+                finish();
+            }
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != 2 || result != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+            out.write(fileText.getBytes(StandardCharsets.UTF_8));
+            Toast.makeText(this, "Uložené", Toast.LENGTH_SHORT).show();
+        } catch (Exception error) {
+            Toast.makeText(this, "Nepodarilo sa uložiť", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Heslo sa uloží pod aplikáciou Drax, takže telefón pri ňom ukáže jej názov a logo. */
+    private void savePassword(String name, String password) {
+        CredentialManager.create(this).createCredentialAsync(this,
+                new CreatePasswordRequest(name, password), null, mainThread(),
+                new CredentialManagerCallback<CreateCredentialResponse, CreateCredentialException>() {
+                    @Override
+                    public void onResult(CreateCredentialResponse response) {
+                        web.loadUrl(PANEL);
+                    }
+
+                    @Override
+                    public void onError(CreateCredentialException error) {
+                        web.loadUrl(PANEL);      // uloženie hesla je dobrovoľné
+                    }
+                });
+    }
+
+    private void offerPassword() {
+        GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(new GetPasswordOption())
+                .build();
+        CredentialManager.create(this).getCredentialAsync(this, request, null, mainThread(),
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse response) {
+                        if (response.getCredential() instanceof PasswordCredential) {
+                            PasswordCredential saved = (PasswordCredential) response.getCredential();
+                            web.evaluateJavascript("fill(" + JSONObject.quote(saved.getId()) + ","
+                                    + JSONObject.quote(saved.getPassword()) + ")", null);
+                        }
+                    }
+
+                    @Override
+                    public void onError(GetCredentialException error) {
+                        Log.i("Drax", "Uložené heslo: " + error.getMessage());
+                    }
+                });
+    }
+
+    /** Logo Google z oficiálnej knižnice play-services-base, ako obrázok pre stránku. */
+    private String googleLogo() {
+        int id = getResources().getIdentifier("googleg_standard_color_18", "drawable", getPackageName());
+        Bitmap logo = id == 0 ? null : BitmapFactory.decodeResource(getResources(), id);
+        if (logo == null) {
+            return "";
+        }
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        logo.compress(Bitmap.CompressFormat.PNG, 100, png);
+        return "data:image/png;base64," + Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP);
+    }
+
+    private static String explain(Exception error) {
+        if (error instanceof FirebaseAuthUserCollisionException) {
+            return "Konto s týmto e-mailom už existuje, prihlás sa.";
+        }
+        if (error instanceof FirebaseAuthInvalidCredentialsException
+                || error instanceof FirebaseAuthInvalidUserException) {
+            return "Nesprávny e-mail alebo heslo.";
+        }
+        if (error instanceof FirebaseNetworkException) {
+            return "Nie je pripojenie na internet.";
+        }
+        return error.getClass().getSimpleName() + ": " + error.getMessage();
+    }
+
+    private void busy(String text) {
+        web.evaluateJavascript("if(window.say)say(" + JSONObject.quote(text) + ")", null);
+    }
+
+    private void signInWithPassword(String email, String password, boolean create, boolean offerSave) {
+        FirebaseAuth auth = FirebaseAuth.getInstance();
+        (create ? auth.createUserWithEmailAndPassword(email, password)
+                : auth.signInWithEmailAndPassword(email, password))
+                .addOnSuccessListener(result -> Cloud.signedIn(result.getUser(), () -> {
+                    if (offerSave) {
+                        savePassword(email, password);      // po uložení obnoví panel
+                    } else {
+                        web.loadUrl(PANEL);
+                    }
+                }, this::failed))
+                .addOnFailureListener(this::failed);
+    }
+
+    private void signInWithGoogle() {
+        GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(new GetSignInWithGoogleOption.Builder(Cloud.WEB_CLIENT_ID).build())
+                .build();
+        CredentialManager.create(this).getCredentialAsync(this, request, null, mainThread(),
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse response) {
+                        try {
+                            GoogleIdTokenCredential google = GoogleIdTokenCredential.createFrom(
+                                    response.getCredential().getData());
+                            busy("Prihlasujem…");
+                            FirebaseAuth.getInstance()
+                                    .signInWithCredential(GoogleAuthProvider.getCredential(google.getIdToken(), null))
+                                    .addOnSuccessListener(result -> Cloud.signedIn(result.getUser(),
+                                            () -> web.loadUrl(PANEL), MainActivity.this::failed))
+                                    .addOnFailureListener(MainActivity.this::failed);
+                        } catch (Exception error) {
+                            failed(error);
+                        }
+                    }
+
+                    @Override
+                    public void onError(GetCredentialException error) {
+                        if (!(error instanceof GetCredentialCancellationException)) {
+                            failed(error);
+                        }
+                    }
+                });
+    }
+
+    private Executor mainThread() {
+        return handler::post;
+    }
+
+    private void failed(Exception error) {
+        Log.e("Drax", "prihlásenie", error);
+        busy("");
+        new AlertDialog.Builder(this)
+                .setTitle("Prihlásenie zlyhalo")
+                .setMessage(explain(error))
+                .setPositiveButton("OK", null)
+                .show();
     }
 
     @Override
@@ -161,16 +357,6 @@ public class MainActivity extends Activity {
         } else {
             startService(service);
         }
-    }
-
-    @Override
-    public void onBackPressed() {
-        // najprv zavrie graf alebo vyhľadávanie, až potom aplikáciu
-        web.evaluateJavascript("window.goBack?goBack():false", handled -> {
-            if (!"true".equals(handled)) {
-                finish();
-            }
-        });
     }
 
     private void askForBattery() {

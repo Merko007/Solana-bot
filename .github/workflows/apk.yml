@@ -22,6 +22,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
+      - name: Knižnica grafov (Apache 2.0)
+        run: |
+          npm pack lightweight-charts@4.2.3
+          tar -xzf lightweight-charts-4.2.3.tgz
+          cp package/dist/lightweight-charts.standalone.production.js app/src/main/python/app/lc.js
       - name: Zostaviť APK
         run: |
           gradle --no-daemon :app:assembleDebug

@@ -170,11 +170,6 @@ def handle(bot, job):
         kind = job.get("type")
         if kind == "search":
             out = search(bot, job.get("text", ""))
-        elif kind == "ohlcv":
-            before = job.get("before")
-            if before is not None and not isinstance(before, (int, float)):
-                raise ApiError("zlý čas")
-            out = {"type": "ohlcv", "rows": bot.client.ohlcv(job.get("pool"), job.get("tf"), before)}
         elif kind == "eval":
             out = evaluate(bot, job.get("pool"), bool(job.get("quick")))
         elif kind in ("deposit", "withdraw"):
