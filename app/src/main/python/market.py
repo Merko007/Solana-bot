@@ -14,6 +14,11 @@ class Market:
         self.cache = {}
         self.lock = threading.Lock()
 
+    def busy(self):
+        """Či je limit zdroja skoro minutý: vtedy sa vopred nič nesťahuje."""
+        now = self.client.clock()
+        return sum(t > now - 60 for t in self.client._times.get("api.geckoterminal.com", [])) >= 5
+
     def candles(self, pool, frame, before=0):
         kind, step = FRAMES[frame]
         key = (check(pool), frame, before)
@@ -21,7 +26,7 @@ class Market:
             hit = self.cache.get(key)
         if hit and time.time() - hit[0] < 30:
             return hit[1]
-        url = GECKO + "pools/%s/ohlcv/%s?aggregate=%d&limit=1000&currency=usd" % (pool, kind, step)
+        url = GECKO + "pools/%s/ohlcv/%s?aggregate=%d&limit=%d&currency=usd" % (pool, kind, step, 1000 if before else 500)
         if before:
             url += "&before_timestamp=%d" % before
         data = self.client._get(url, 0.5)
@@ -48,6 +53,8 @@ class Market:
                 return {"type": "price", "price": found["price"], "time": int(time.time())}
             if job.get("frame") not in FRAMES:
                 raise ApiError("neznámy interval")
+            if job.get("prefetch") and self.busy():
+                return {"type": "error", "message": "neskôr"}
             return {"type": "candles", "rows": self.candles(pool, job["frame"], int(job.get("before") or 0))}
         except (ApiError, OSError, ValueError, TypeError) as e:
             return {"type": "error", "message": str(e)[:150]}

@@ -80,13 +80,13 @@ def _quick(bot, p, pool, pro, con):
                   if str(x.get("level")).lower() == "danger"]
         score = report.get("score_normalised")
         if danger:
-            con.append("RugCheck: " + str(danger[0])[:40])
+            con.append("Kontrola tokenu: " + str(danger[0])[:40])
         elif not isinstance(score, (int, float)) or score > bot.cfg["max_rug_score"]:
-            con.append("RugCheck: rizikové skóre alebo bez výsledku")
+            con.append("Kontrola tokenu: rizikové skóre alebo bez výsledku")
         else:
-            pro.append("RugCheck: bez vážneho varovania")
+            pro.append("Kontrola tokenu: bez vážneho varovania")
     except ApiError:
-        con.append("RugCheck: teraz nedostupný")
+        con.append("Kontrola tokenu: teraz nedostupný")
     out = _result(bot, p, pool, pro, con)
     out["quick"] = True
     return out

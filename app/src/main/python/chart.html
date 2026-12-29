@@ -12,11 +12,10 @@ button.on{background:#3987e5;border-color:#3987e5}
 #legend{padding:0 10px 4px;color:#93a0b4;font-size:12px;min-height:34px;flex:none}
 #chart{flex:1;min-height:0;touch-action:none}
 #msg{padding:4px 10px;color:#d9a441;font-size:12px;flex:none}
-footer{font-size:11px;color:#93a0b4;padding:4px 10px 8px;flex:none}
 button.on{background:#2a6fca}
 :focus-visible{outline:3px solid #7ab8ff;outline-offset:2px}
 </style></head><body>
-<header><button onclick="history.back()">← Späť</button><h1 id="title"></h1></header>
+<header><button id="back">← Späť</button><h1 id="title"></h1></header>
 <nav id="frames"></nav>
 <nav>
 <button data-on="candle" class="on">Sviečky</button><button data-on="volume" class="on">Objem</button>
@@ -25,10 +24,10 @@ button.on{background:#2a6fca}
 <button id="clear">Zmazať čiary</button>
 </nav>
 <div id="legend"></div><div id="chart" tabindex="0" role="img" aria-label="Sviečkový graf. Šípkami posúvaš, plus a mínus približuje. Hodnoty sú v riadku nad grafom."></div><div id="msg"></div>
-<footer>Údaje: GeckoTerminal a DexScreener · Grafy: TradingView Lightweight Charts™</footer>
 <script src="/lc.js"></script>
 <script>
 const TOKEN="__TOKEN__", $=id=>document.getElementById(id);
+$("back").onclick=()=>{if(parent!==window&&parent.closeView)parent.closeView();else location.replace("/");};
 const q=new URLSearchParams(location.search), pool=q.get("pool")||"";
 $("title").textContent=q.get("name")||"Graf";
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
@@ -38,7 +37,7 @@ const FRAMES=["1m","5m","15m","1h","4h","1d"], SECONDS={"1m":60,"5m":300,"15m":9
 let frame=load("chartFrame","15m"), rows=[], older=true, busy=false, drawing=null, first=null, priceLines=[], trends=[];
 const shift=-new Date().getTimezoneOffset()*60;                       // časová os v miestnom čase
 const chart=LightweightCharts.createChart($("chart"),{autoSize:true,
-  layout:{background:{color:"#0b0e13"},textColor:"#93a0b4",attributionLogo:true},
+  layout:{background:{color:"#0b0e13"},textColor:"#93a0b4",attributionLogo:false},
   grid:{vertLines:{color:"#1a2029"},horzLines:{color:"#1a2029"}},
   crosshair:{mode:LightweightCharts.CrosshairMode.Normal},
   rightPriceScale:{borderColor:"#262d3a"},timeScale:{borderColor:"#262d3a",timeVisible:true}});
@@ -85,8 +84,8 @@ async function refresh(fit){
     const map=new Map(rows.map(r=>[r[0],r])); out.rows.forEach(r=>map.set(r[0],r));
     const empty=!rows.length; rows=[...map.values()].sort((a,b)=>a[0]-b[0]); render();
     if(fit&&empty) chart.timeScale().fitContent();
-    save(key,rows.slice(-300)); $("msg").textContent=rows.length?"":"Pre túto mincu zatiaľ nie sú sviečky.";
-  }catch(e){ if(mine!==wanted) return; $("msg").textContent="Zdroj dát je vyťažený, skúšam znova… ("+e.message+")"; if(!rows.length) setTimeout(()=>mine===wanted&&refresh(true),5000); }
+    save(key,rows.slice(-500)); $("msg").textContent=rows.length?"":"Pre túto mincu zatiaľ nie sú sviečky.";
+  }catch(e){ if(mine!==wanted) return; $("msg").textContent=rows.length?"":"Načítavam…"; if(!rows.length) setTimeout(()=>mine===wanted&&refresh(true),3000); }
 }
 async function history(){
   if(busy||!older||!rows.length) return; busy=true; const f=frame;

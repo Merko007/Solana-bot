@@ -62,8 +62,8 @@ class Client:
             now = self.clock()
             times = sorted(t for t in self._times.get(host, []) if t > now - 60)
             if host == "api.geckoterminal.com":
-                # asi 10 za minútu; pozadie smie 6, zvyšok je rezerva pre teba
-                cap = 10 if urgent else 6
+                # asi 10 za minútu; pozadie smie 5, zvyšok je rezerva pre teba
+                cap = 10 if urgent else 5
                 at = now if len(times) < cap else times[-cap] + 60
                 done = [t for t in times if t <= now]
                 if done:
@@ -85,12 +85,12 @@ class Client:
             except urllib.error.HTTPError as e:
                 error = "HTTP %s" % e.code
                 if e.code not in (429, 500, 502, 503, 504):
-                    raise ApiError("%s: %s" % (host, error))
+                    raise ApiError("zdroj dát: %s" % error)
             except (OSError, http.client.HTTPException, ValueError) as e:
                 error = str(e)
             if attempt < tries - 1:
                 self.sleep(15 * (attempt + 1))
-        raise NetworkError("%s: %s" % (host, error))
+        raise NetworkError("zdroj dát: %s" % error)
 
     def _gecko(self, path):
         return self._get(GECKO + path, 6.5)
@@ -143,7 +143,7 @@ class Client:
     def _dex_list(self, path):
         data = self._get(DEX + path, 0.3)
         if not isinstance(data, dict) or not isinstance(data.get("pairs"), list):
-            raise ApiError("DexScreener: zlá odpoveď")
+            raise ApiError("zdroj dát: zlá odpoveď")
         return [p for p in map(self._dex, data["pairs"]) if p]
 
     def search(self, text):
@@ -213,7 +213,7 @@ class Client:
     def _rugcheck(self, mint):
         data = self._get(RUG + check(mint) + "/report/summary", 3)
         if not isinstance(data, dict):
-            raise ApiError("zlá odpoveď RugCheck")
+            raise ApiError("kontrola tokenu: zlá odpoveď")
         return data
 
     def eurusd(self):

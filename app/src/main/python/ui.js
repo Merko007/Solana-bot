@@ -31,6 +31,7 @@ function show(r){
   }
   const typed=box("amount")&&chosen&&chosen.pool===r.pool?box("amount").value:"";
   chosen=r;
+  prefetch(r.pool);
   out.innerHTML=`<h2 class="${r.yes?"up":"down"}">${esc(r.name)}: ${r.yes?"ÁNO, spĺňa pravidlá":"NIE, neodporúčam"}${r.quick?" (predbežne)":""}</h2>
     <button type="button" data-chart="${esc(r.pool)}" data-name="${esc(r.name)}">Graf s históriou</button>
     <p class="mute" id="more">${r.quick?"Dopĺňam kontrolu tokenu…":""}</p>
@@ -103,10 +104,42 @@ box("q").oninput=()=>{
 // vlastný graf aplikácie
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-chart]");
-  if(b) location.href="/graf?pool="+encodeURIComponent(b.dataset.chart)+"&name="+encodeURIComponent(b.dataset.name||"");
+  if(b) openView("/graf?pool="+encodeURIComponent(b.dataset.chart)+"&name="+encodeURIComponent(b.dataset.name||""));
 });
-// tlačidlo Späť v telefóne najprv zavrie vyhľadávanie
-window.goBack=()=>{if(!box("sheet").hidden){closeSheet();return true;}return false;};
+// graf a právne informácie sa otvárajú cez panel, takže Späť ho vráti presne tam, kde bol
+function openView(url){
+  closeView();
+  const f=document.createElement("iframe"); f.id="view"; f.src=url; f.title="Drax";
+  f.style.cssText="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:30;background:#0b0e13";
+  document.body.appendChild(f); document.body.style.overflow="hidden";
+}
+function closeView(){const f=box("view");if(!f)return false;f.remove();document.body.style.overflow=box("sheet").hidden?"":"hidden";return true;}
+window.goBack=()=>{if(closeView())return true;if(!box("sheet").hidden){closeSheet();return true;}return false;};
+document.addEventListener("click",e=>{
+  const a=e.target.closest('a[href^="/pravne"]');
+  if(a){e.preventDefault();openView(a.getAttribute("href"));}
+});
+// sviečky sa pripravia vopred, aby sa graf ukázal hneď po ťuknutí
+const wantedCharts=new Set();
+async function prefetch(pool){
+  let frame="15m";
+  try{frame=JSON.parse(localStorage.getItem("chartFrame"))||frame;
+    if(Date.now()-localStorage.getItem("candlesAt:"+pool+":"+frame)<300000) return false;}catch(e){}
+  const key=pool+":"+frame;
+  if(wantedCharts.has(key)) return false;
+  wantedCharts.add(key);
+  try{
+    const r=await fetch("/akcia",{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify({type:"candles",pool,frame,prefetch:true})});
+    const out=await r.json();
+    if(out.type==="candles"){localStorage.setItem("candles:"+key,JSON.stringify(out.rows.slice(-500)));localStorage.setItem("candlesAt:"+key,Date.now());}
+  }catch(e){}
+  wantedCharts.delete(key);
+  return true;
+}
+setInterval(async()=>{
+  if(document.hidden||box("view")||!last||!last.positions) return;
+  for(const p of last.positions) if(await prefetch(p.pool)) break;
+},15000);
 document.addEventListener("click",async e=>{
   if(e.target.closest("#remove")&&window.Drax) return Drax.deleteAccount();
   const b=e.target.closest("[data-report]");

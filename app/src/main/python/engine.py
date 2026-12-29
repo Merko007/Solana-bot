@@ -74,11 +74,11 @@ def quick_safety(info, report, cfg):
         return "honeypot"
     risks, score = report.get("risks"), report.get("score_normalised")
     if not isinstance(risks, list) or not isinstance(score, (int, float)):
-        return "RugCheck bez výsledku"
+        return "kontrola tokenu bez výsledku"
     danger = [x.get("name", "?") for x in risks if str(x.get("level")).lower() == "danger"]
     if danger:
-        return "RugCheck: " + str(danger[0])[:30]
-    return "RugCheck skóre %d" % score if score > cfg["max_rug_score"] else None
+        return "Kontrola tokenu: " + str(danger[0])[:30]
+    return "Kontrola tokenu skóre %d" % score if score > cfg["max_rug_score"] else None
 
 
 def group_of(p, cfg, now):
@@ -130,12 +130,12 @@ def safety_problem(info, report, cfg):
         return "top 10 drží %.0f %%" % top10
     risks, score = report.get("risks"), report.get("score_normalised")
     if not isinstance(risks, list) or not isinstance(score, (int, float)):
-        return "RugCheck bez výsledku"
+        return "kontrola tokenu bez výsledku"
     danger = [x.get("name", "?") for x in risks if str(x.get("level")).lower() == "danger"]
     if danger:
-        return "RugCheck: " + str(danger[0])[:30]
+        return "Kontrola tokenu: " + str(danger[0])[:30]
     if score > cfg["max_rug_score"]:
-        return "RugCheck skóre %d" % score
+        return "Kontrola tokenu skóre %d" % score
     return None
 
 
