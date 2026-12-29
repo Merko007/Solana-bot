@@ -12,6 +12,7 @@ for i in $(seq 1 45); do
   curl -fs http://127.0.0.1:8766/ -o smoke/panel.html && ok=1 && break
   sleep 2
 done
+curl -fs http://127.0.0.1:8766/pravne -o smoke/pravne.html
 sleep 8
 adb exec-out screencap -p > smoke/prihlasenie.png
 sleep 5
@@ -37,4 +38,4 @@ echo "STAV $(head -c 1500 smoke/stav.json)"
 echo "PRIHLASENIE $(base64 -w0 smoke/prihlasenie.png)"
 echo "GRAF $(base64 -w0 smoke/graf.png)"
 echo "OBRAZOK $(base64 -w0 smoke/obrazovka.png)"
-grep -q "Zabudnuté heslo" smoke/panel.html && grep -q sk.merko.solanabot smoke/vpredu.txt && ! grep -q sk.merko smoke/pady.txt && test $ok = 1 && test -f smoke/pozadie.txt
+grep -q "Zabudnuté heslo" smoke/panel.html && grep -q draxteam.helper smoke/pravne.html && grep -q sk.merko.solanabot smoke/vpredu.txt && ! grep -q sk.merko smoke/pady.txt && test $ok = 1 && test -f smoke/pozadie.txt

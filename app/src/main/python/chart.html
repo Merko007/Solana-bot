@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="sk"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>Graf</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Graf</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:#0b0e13;color:#eef1f6;font:14px system-ui,sans-serif}
@@ -13,16 +13,18 @@ button.on{background:#3987e5;border-color:#3987e5}
 #chart{flex:1;min-height:0;touch-action:none}
 #msg{padding:4px 10px;color:#d9a441;font-size:12px;flex:none}
 footer{font-size:11px;color:#93a0b4;padding:4px 10px 8px;flex:none}
+button.on{background:#2a6fca}
+:focus-visible{outline:3px solid #7ab8ff;outline-offset:2px}
 </style></head><body>
 <header><button onclick="history.back()">← Späť</button><h1 id="title"></h1></header>
 <nav id="frames"></nav>
 <nav>
 <button data-on="candle" class="on">Sviečky</button><button data-on="volume" class="on">Objem</button>
-<button data-on="ema20">EMA 20</button><button data-on="ema50">EMA 50</button><button data-on="log">Log</button>
+<button data-on="ema20">EMA 20</button><button data-on="ema50">EMA 50</button><button data-on="log">Log mierka</button>
 <button data-draw="level">Vodorovná čiara</button><button data-draw="trend">Trendová čiara</button>
 <button id="clear">Zmazať čiary</button>
 </nav>
-<div id="legend"></div><div id="chart"></div><div id="msg"></div>
+<div id="legend"></div><div id="chart" tabindex="0" role="img" aria-label="Sviečkový graf. Šípkami posúvaš, plus a mínus približuje. Hodnoty sú v riadku nad grafom."></div><div id="msg"></div>
 <footer>Údaje: GeckoTerminal a DexScreener · Grafy: TradingView Lightweight Charts™</footer>
 <script src="/lc.js"></script>
 <script>
@@ -133,5 +135,11 @@ $("frames").innerHTML=FRAMES.map(f=>`<button data-f="${f}">${f==="1d"?"D":f}</bu
 function choose(f){frame=f;save("chartFrame",f);document.querySelectorAll("[data-f]").forEach(b=>b.classList.toggle("on",b.dataset.f===f));
   refresh(true).then(redraw);}
 document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>choose(b.dataset.f));
+$("chart").addEventListener("keydown",e=>{
+  const t=chart.timeScale(), r=t.getVisibleLogicalRange(); if(!r) return;
+  const w=r.to-r.from;
+  const move={ArrowLeft:[-w/10,-w/10],ArrowRight:[w/10,w/10],"+":[w/10,-w/10],"-":[-w/10,w/10]}[e.key];
+  if(move){e.preventDefault();t.setVisibleLogicalRange({from:r.from+move[0],to:r.to+move[1]});}
+});
 options(); choose(FRAMES.includes(frame)?frame:"15m");
 </script></body></html>

@@ -2,6 +2,7 @@ package sk.merko.solanabot;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -54,11 +55,15 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.Executor;
 
 /** Okno s panelom bota. */
 public class MainActivity extends Activity {
     private static final String PANEL = "http://127.0.0.1:8767/";
+    private static final List<String> LINKS = Arrays.asList(
+            "www.financnasprava.sk", "dataprotection.gov.sk", "www.tradingview.com");
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView web;
     private String start = PANEL;
@@ -95,7 +100,20 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 // v aplikácii ostáva iba vlastný panel
-                return !"127.0.0.1".equals(request.getUrl().getHost());
+                Uri url = request.getUrl();
+                if ("127.0.0.1".equals(url.getHost())) {
+                    return false;
+                }
+                // von sa otvorí iba náš e-mail a niekoľko odkazov z právnych informácií
+                if ("mailto:draxteam.helper@gmail.com".equals(url.toString())
+                        || "https".equals(url.getScheme()) && LINKS.contains(url.getHost())) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, url));
+                    } catch (ActivityNotFoundException error) {
+                        Toast.makeText(MainActivity.this, "Na otvorenie chýba aplikácia", Toast.LENGTH_LONG).show();
+                    }
+                }
+                return true;
             }
 
             @Override

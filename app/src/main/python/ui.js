@@ -39,7 +39,7 @@ function show(r){
     ${r.pro.map(t=>`<p class="up">✓ ${esc(t)}</p>`).join("")}${r.con.map(t=>`<p class="down">✗ ${esc(t)}</p>`).join("")}
     ${r.own===null?"":`<button type="button" class="sell" data-sell="${esc(r.pool)}" data-name="${esc(r.name)}">Predať, čo mám</button>`}
     <p class="mute">Áno neznamená istý zisk. Nákup a predaj 50 € stojí asi ${eur(r.cost50)}.</p>
-    <input id="amount" inputmode="decimal" placeholder="Suma v € (máš ${eur(r.cash)})">
+    <input id="amount" inputmode="decimal" aria-label="Suma v eurách" placeholder="Suma v € (máš ${eur(r.cash)})">
     <button id="buy">Kúpiť</button>`;
   box("amount").value=typed;
   box("buy").onclick=()=>{
@@ -117,3 +117,4 @@ document.addEventListener("click",async e=>{
   if(window.Drax) Drax.saveFile(out.name,out.text);
   else{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([out.text],{type:"text/csv"}));a.download=out.name;a.click();}
 });
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!box("sheet").hidden)closeSheet();});

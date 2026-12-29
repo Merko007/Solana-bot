@@ -5,35 +5,40 @@
 *{box-sizing:border-box;margin:0}
 body{background:#0b0e13;color:#eef1f6;font:16px/1.5 system-ui,sans-serif;max-width:420px;margin:auto;padding:48px 20px}
 h1{font-size:64px;font-weight:900;letter-spacing:8px;text-align:center;background:linear-gradient(90deg,#3987e5,#2ecc71);-webkit-background-clip:text;background-clip:text;color:transparent}
-p{color:#93a0b4;text-align:center;font-size:13px;margin-top:6px}
+p{color:#93a0b4;text-align:center;font-size:14px;margin-top:6px}
 input,button{width:100%;font:inherit;padding:13px;border-radius:12px;border:1px solid #262d3a;margin-top:12px;background:#151a23;color:#eef1f6}
 button{background:#3987e5;color:#fff;font-weight:700}button.second{background:#0b0e13}#google{background:#fff;color:#1f1f1f;border:0}
 .logo{display:block;width:96px;height:96px;margin:0 auto 12px;border-radius:22px;border:1px solid #262d3a}
 #google img{width:20px;height:20px;vertical-align:-4px;margin-right:10px}
 #msg{color:#f0716b;min-height:22px;margin-top:12px;font-size:14px}
+a{color:#5aa2f0}button{background:#2a6fca}
+.agree{display:flex;gap:10px;align-items:flex-start;text-align:left;font-size:14px;margin-top:14px}.agree input{width:22px;height:22px;flex:none;margin:0;padding:0}
+:focus-visible{outline:3px solid #7ab8ff;outline-offset:2px}
 </style></head><body>
-<img class="logo" src="/icon-192.png" alt=""><h1>DRAX</h1><p>DEMO</p>
+<img class="logo" src="/icon-192.png" alt="Logo aplikácie Drax"><h1>DRAX</h1><p>DEMO</p>
 <form id="f" style="margin-top:28px">
-<input id="name" type="email" placeholder="E-mail" autocomplete="off" required>
-<input id="password" type="password" placeholder="Heslo (aspoň 6 znakov)" autocomplete="off" minlength="6" required>
-<input id="again" type="password" placeholder="Zopakuj heslo" autocomplete="off" hidden>
+<input id="name" type="email" placeholder="E-mail" aria-label="E-mail" autocomplete="off" required>
+<input id="password" type="password" placeholder="Heslo (aspoň 6 znakov)" aria-label="Heslo" autocomplete="off" minlength="6" required>
+<input id="again" type="password" placeholder="Zopakuj heslo" aria-label="Zopakuj heslo" autocomplete="off" hidden>
 <button id="go">Prihlásiť sa</button>
 <button id="switch" type="button" class="second">Vytvoriť nové konto</button>
 <button id="forgot" type="button" class="second">Zabudnuté heslo</button>
 </form>
 <button id="google" type="button" hidden>Prihlásiť sa cez Google</button>
+<label class="agree"><input id="agree" type="checkbox"><span>Súhlasím s <a href="/pravne#podmienky">podmienkami používania</a> a oboznámil som sa s <a href="/pravne#udaje">ochranou údajov</a>. Potrebné pri novom konte a prihlásení cez Google.</span></label>
 <div id="msg" role="alert"></div>
 <p>Rovnaké konto funguje na viacerých zariadeniach. Nepoužívaj heslo od e-mailu ani od banky.</p>
-<p><a href="/pravne" style="color:#5aa2f0">Právne informácie a ochrana údajov</a></p>
+<p><a href="/pravne">Právne informácie</a></p>
 <script>
 const $=id=>document.getElementById(id);
 let create=false, saved=false;
+const agreed=()=>$("agree").checked||(say("Najprv zaškrtni súhlas s podmienkami."),false);
 const say=text=>{$("msg").textContent=text;$("go").disabled=false;};
 $("switch").onclick=()=>{create=!create;$("again").hidden=!create;$("again").required=create;say("");
   $("go").textContent=create?"Vytvoriť konto":"Prihlásiť sa";$("switch").textContent=create?"Už mám konto":"Vytvoriť nové konto";};
 $("forgot").onclick=()=>{if(!$("name").value) return say("Najprv napíš svoj e-mail.");Drax.resetPassword($("name").value.trim());};
 if(window.Drax){
-  $("google").hidden=false;$("google").onclick=()=>{say("");Drax.google();};
+  $("google").hidden=false;$("google").onclick=()=>{if(!agreed()) return;say("");Drax.google();};
   const logo=Drax.googleLogo();      // oficiálny obrázok z knižnice od Googlu
   if(logo){const i=document.createElement("img");i.src=logo;i.alt="";$("google").prepend(i);}
   $("name").addEventListener("focus",()=>Drax.savedLogin(),{once:true});
@@ -43,6 +48,7 @@ function fill(name,password){saved=true;$("name").value=name;$("password").value
 $("f").onsubmit=e=>{
   e.preventDefault();
   if(create&&$("password").value!==$("again").value) return say("Heslá sa nezhodujú.");
+  if(create&&!agreed()) return;
   if(!window.Drax) return say("Prihlásenie funguje iba v aplikácii.");
   say("Prihlasujem…");$("go").disabled=true;
   Drax.signIn($("name").value.trim(),$("password").value,create,!saved);
