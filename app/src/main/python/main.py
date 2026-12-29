@@ -186,7 +186,7 @@ def main(argv=None, stop=None, web=None, data_dir=None, owner=None, view=False):
             return {"type": "error", "message": "Konto sa práve odhlásilo."}
 
     def act(job):
-        if view and job.get("type") in ("buy", "sell", "deposit", "withdraw", "settings"):
+        if view and job.get("type") in ("buy", "sell", "deposit", "withdraw", "settings", "learn"):
             return {"type": "error", "message": "Obchoduje iné zariadenie. Ťukni na „Obchodovať tu“."}
         if job.get("type") == "settings":
             try:
@@ -195,7 +195,7 @@ def main(argv=None, stop=None, web=None, data_dir=None, owner=None, view=False):
                 return {"type": "error", "message": str(e)[:150]}
         else:
             out = manual.handle(bot, job)
-        if out["type"] in ("buy", "sell", "money", "settings"):
+        if out["type"] in ("buy", "sell", "money", "settings", "learn"):
             web.update(bot)
         return out
 

@@ -162,3 +162,9 @@ document.addEventListener("click",async e=>{
   else{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([out.text],{type:"text/csv"}));a.download=out.name;a.click();}
 });
 addEventListener("keydown",e=>{if(e.key==="Escape"&&!box("sheet").hidden)closeSheet();});
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-learn]");
+  if(!b) return;
+  await fetch("/akcia",{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify({type:"learn",key:b.dataset.learn,on:!!b.dataset.on})});
+  load();
+});

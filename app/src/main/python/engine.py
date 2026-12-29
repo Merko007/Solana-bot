@@ -5,6 +5,7 @@ import logging
 import threading
 import time
 
+import learn
 from api import ApiError, NetworkError
 from indicators import atr, ema, rsi
 
@@ -60,8 +61,12 @@ def levels(p):
 def sell_line(p, peak, cfg):
     """Cena, pod ktorou sa predá po poklese, a dôvod. Po zisku 1 sa stráži tesnejšie."""
     first, second = levels(p)
+    if p.get("free"):              # tvoju mincu predávaš sám, bot stráži iba stop
+        return p["stop"], "stop-loss"
     if peak >= p["take"]:          # nad cieľom drží, kým rastie; predá pri prvom poklese
-        return peak * (1 - cfg["lock_trail"]), "klesá po cieli"
+        return peak * (1 - p.get("lock", cfg["lock_trail"])), "klesá po cieli"
+    if "lock" in p:                # kúpené podľa teba: pod tvojím obvyklým ziskom sa neponáhľa
+        return p["stop"], "stop-loss"
     if peak >= first:
         return peak * (1 - cfg["lock_trail"]), "poistený zisk %d" % (2 if peak >= second else 1)
     return peak * (1 - cfg["trailing_stop"]), "začal klesať"
@@ -222,6 +227,48 @@ class Bot:
     def auto_count(self):
         return sum(1 for x in self.state["positions"].values() if not x.get("manual"))
 
+    def buy_like_you(self, pools, fx):
+        """Kúpi mince podobné tvojim ziskovým ručným nákupom. Vráti {pool: stav}."""
+        result, checked, trades = {}, 0, self.state["trades"]
+        if not learn.settings(self.state)["buy"] or learn.paused(self.state) or not learn.ready(trades):
+            return result
+        for p in pools:
+            if checked >= 3 or self.state["day"]["halted"] or self.auto_count() >= self.cfg["max_positions"]:
+                break
+            if (p["quote"] not in QUOTES or p["name"].upper() in NOT_MEMES or p["pool"] in self.state["positions"]
+                    or p["liquidity"] < self.cfg["new_min_liquidity_usd"]
+                    or not learn.matches(trades, learn.features(p, self.clock()))):
+                continue
+            checked += 1
+            try:
+                problem = safety_problem(self.client.token_info(p["mint"]),
+                                         self.client.rugcheck(p["mint"]), self.cfg)
+                if problem:
+                    result[p["pool"]] = "podobá sa na tvoje, ale: " + problem
+                    continue
+                fresh = self.client.pools([p["pool"]]).get(p["pool"])
+                if fresh and self.open_position(fresh, {"close": p["price"], "atr": 0}, fx, learn.KIND):
+                    self.use_your_exits(p["pool"])
+                    result[p["pool"]] = "KÚPENÉ (%s)" % learn.KIND
+                    self.on_update()
+            except NetworkError:
+                raise
+            except ApiError as e:
+                log.warning("%s: %s", p["name"], e)
+        return result
+
+    def use_your_exits(self, pool):
+        yours = learn.exits(self.state["trades"])
+
+        def mutate():
+            p = self.state["positions"][pool]
+            if "loss" in yours:
+                p["stop"] = p["entry"] * (1 - yours["loss"])
+            if "gain" in yours:
+                p.update(take=p["entry"] * (1 + yours["gain"]), lock=yours["drop"],
+                         hold=max(2 * yours["minutes"] / 60, 0.25))
+        self.commit(mutate)
+
     def add_position(self, p, cost, fx, stop_pct, manual=False, kind="signál"):
         cfg, now, pool = self.cfg, self.clock(), p["pool"]
         entry = p["price"] / fx * (1 + cfg["slippage"])
@@ -237,6 +284,8 @@ class Bot:
                 "liquidity": p["liquidity"], "opened_ts": now, "scanned_until": now,
                 "missing_since": 0, "peak": p["price"] / fx, "manual": manual,
                 "kind": "ručne" if manual else kind}
+            if manual:
+                s["positions"][pool].update(f=learn.features(p, now), free=learn.settings(s)["myexit"])
             s["prices"][pool] = p["price"] / fx
             s["next_id"] += 1
         self.commit(mutate)
@@ -258,12 +307,19 @@ class Bot:
             exit_fee = proceeds * self.cfg["fee_rate"] + (self.cfg["network_fee_eur"] if proceeds else 0)
             s["cash"] += proceeds - exit_fee
             stamp = lambda x: time.strftime("%Y-%m-%d %H:%M", time.localtime(x))
-            s["trades"].append({
+            sold = fill / (1 - self.cfg["slippage"])      # cena pred sklzom
+            extra = {}
+            if p.get("f"):
+                extra["f"] = p["f"]
+            if reason == "predal si ručne":            # z toho sa učí, kedy predávaš
+                extra.update(gain=sold / p["entry"] - 1, held=(now - p["opened_ts"]) / 60,
+                             drop=max(0.0, 1 - sold / max(p.get("peak", sold), sold)))
+            s["trades"].append(dict(extra, **{
                 "id": p["id"], "pair": p["name"], "qty": p["qty"], "entry": p["entry"],
                 "exit": fill, "fees": p["entry_fee"] + exit_fee, "reason": reason,
                 "pnl": proceeds - exit_fee - p["qty"] * p["entry"] - p["entry_fee"],
                 "kind": p.get("kind", "ručne" if p.get("manual") else "signál"),
-                "opened": stamp(p["opened_ts"]), "closed": stamp(now)})
+                "opened": stamp(p["opened_ts"]), "closed": stamp(now)}))
             s["last_exit_ts"][p["mint"]] = now
         self.commit(mutate)
         log.info("SIM PREDAJ %s (%s)", self.state["trades"][-1]["pair"], reason)
@@ -341,7 +397,8 @@ class Bot:
                     self.close_position(pool, price * (1 - slip), "stop-loss")
                 elif price <= sell_line(p, peak, cfg)[0]:
                     self.close_position(pool, price * (1 - slip), sell_line(p, peak, cfg)[1])
-                elif peak < p["take"] and now - p["opened_ts"] >= cfg["max_hold_hours"] * 3600:
+                elif (not p.get("free") and peak < p["take"]
+                      and now - p["opened_ts"] >= p.get("hold", cfg["max_hold_hours"]) * 3600):
                     self.close_position(pool, price * (1 - slip), "časový limit")
         self.commit(self.update_day)
 
@@ -478,6 +535,8 @@ class Bot:
                 rows[pool]["status"] = text
         for pool, text in self.buy_groups(sorted(found.values(), key=lambda p: -p["change_h24"]),
                                           fx).items():
+            mark(pool, text)
+        for pool, text in self.buy_like_you(list(found.values()), fx).items():
             mark(pool, text)
         held = self.state["positions"]
         wanted = [(p["pool"], p) for p in good if p["pool"] not in held] + [(k, None) for k in list(held)]

@@ -3,6 +3,7 @@ import logging
 import math
 import time
 
+import learn
 import report
 from api import ApiError, check
 from engine import late_problem, pool_filter, safety_problem, signal_from
@@ -165,6 +166,25 @@ def virtual_money(bot, amount, direction):
     return {"type": "money", "message": "%s: %.2f €." % (word, amount)}
 
 
+def set_learning(bot, key, on):
+    if key not in ("buy", "myexit"):
+        raise ApiError("Neznáme nastavenie.")
+    with bot.lock:
+        def mutate():
+            s = bot.state
+            values = learn.settings(s)
+            values[key] = bool(on)
+            if key == "buy" and on:
+                values["since"] = len(s["trades"])          # po zapnutí sa hodnotí odznova
+            if key == "myexit":
+                for p in s["positions"].values():
+                    if p.get("manual"):
+                        p["free"] = bool(on)
+            s["learn"] = values
+        bot.commit(mutate)
+    return {"type": "learn"}
+
+
 def handle(bot, job):
     try:
         kind = job.get("type")
@@ -174,6 +194,8 @@ def handle(bot, job):
             out = evaluate(bot, job.get("pool"), bool(job.get("quick")))
         elif kind in ("deposit", "withdraw"):
             out = virtual_money(bot, job.get("amount"), 1 if kind == "deposit" else -1)
+        elif kind == "learn":
+            out = set_learning(bot, job.get("key"), job.get("on") is True)
         elif kind == "report":
             year = int(job.get("year") or time.localtime().tm_year)
             with bot.lock:

@@ -122,6 +122,21 @@ const tab=()=>{const t=location.hash.slice(1);return TITLES[t]?t:"hlavne";};
 const table=(rows,empty)=>`<table>${rows.join("")||`<tr><td>${empty}</td><td></td></tr>`}</table>`;
 const tr=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`;
 const move=x=>`<span class="${cls(x)}">${x>=0?"+":""}${x.toFixed(1)} %</span>`;
+function learnCard(l){
+  if(!l) return "";
+  const pc=x=>Math.round(x*100)+" %", e=l.exits;
+  const state=!l.buy?"Vypnuté.":l.paused?"Zastavené: posledné nákupy podľa teba spolu prerobili. Zapni znova, ak to chceš skúsiť.":
+    l.ready?"Nakupuje mince podobné tvojim ziskovým.":`Zbieram príklady: ${l.examples} z ${l.need} uzavretých ručných nákupov, ${l.wins} z ${l.needWins} ziskových.`;
+  return `<div class="card"><h2>Učenie od teba</h2><p>${state}</p>${table([
+    tr("Tvoje príklady",`${l.examples} (${l.wins} ziskových)`),
+    tr("Predávaš so ziskom okolo",e.gain===undefined?"ešte neviem":pc(e.gain)),
+    tr("po poklese od vrcholu",e.drop===undefined?"ešte neviem":pc(e.drop)),
+    tr("Predávaš so stratou okolo",e.loss===undefined?"ešte neviem":pc(e.loss)),
+    tr("Nákupy podľa teba",`${l.own} · <span class="${cls(l.ownPnl)}">${sign(l.ownPnl)}</span>`)],"")}
+    <button type="button" class="${l.buy&&!l.paused?"":"second"}" data-learn="buy" data-on="${l.buy&&!l.paused?"":"1"}">Nakupovať podľa mňa: ${l.buy&&!l.paused?"zapnuté":"vypnuté"}</button>
+    <button type="button" class="${l.myexit?"":"second"}" data-learn="myexit" data-on="${l.myexit?"":"1"}">Moje mince predávam sám: ${l.myexit?"áno":"nie"}</button>
+    <p class="mute">Pri „áno“ bot tvoje mince predá iba na stop-losse. Učenie je odhad z podobnosti, zisk nezaručuje.</p></div>`;
+}
 const PAGES={
 hlavne(d){
   const pnl=d.profit;
@@ -150,7 +165,7 @@ mince(d){
 },
 zaraba(d){
   const all=Object.values(d.stats).reduce((a,s)=>({n:a.n+s.n,wins:a.wins+s.wins,pnl:a.pnl+s.pnl}),{n:0,wins:0,pnl:0});
-  return `<div class="hero"><span class="mute">Uzavreté obchody spolu</span><div class="big ${cls(all.pnl)}">${sign(all.pnl)}</div>
+  return learnCard(d.learning)+`<div class="hero"><span class="mute">Uzavreté obchody spolu</span><div class="big ${cls(all.pnl)}">${sign(all.pnl)}</div>
   <div class="mute">${all.wins} z ${all.n} v zisku</div></div><div class="card"><h2>Podľa druhu nákupu</h2>${table(
     Object.entries(d.stats).map(([k,s])=>tr(`${esc(k)}<div class="mute">${s.wins} z ${s.n} v zisku (${Math.round(s.wins/s.n*100)} %)</div>`,`<span class="${cls(s.pnl)}">${sign(s.pnl)}</span>`)),"Po prvých predajoch")}</div>`;
 },

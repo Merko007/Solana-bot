@@ -3,6 +3,7 @@ import base64
 import csv
 import ipaddress
 import json
+import learn
 import logging
 import os
 import secrets
@@ -136,7 +137,7 @@ class Web:
             "halted": st["day"]["halted"], "maxPositions": cfg["max_positions"],
             "wifi": self.wifi() if callable(self.wifi) else self.wifi, "watched": len(bot.pairs), "watch": bot.watch or self.last_scan[0],
             "scan": bot.scan_info or self.last_scan[1],
-            "positions": positions, "signals": signals,
+            "positions": positions, "signals": signals, "learning": learn.status(st),
             "settings": settings.current(cfg),
             "stats": stats(st["trades"]), "trades": st["trades"][-20:][::-1], "tradeCount": len(st["trades"]),
             "history": self.history + [[now, equity]]}).encode("utf-8")
