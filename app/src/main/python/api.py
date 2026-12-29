@@ -56,6 +56,10 @@ class Client:
         """Požiadavky z tohto vlákna majú prednosť pred skenom na pozadí."""
         self._local.urgent = True
 
+    def hurry(self, on):
+        """Prvý sken po štarte smie využiť celý limit, aby bol zoznam hneď."""
+        self._local.hurry = on
+
     def _wait(self, host, gap):
         urgent = getattr(self._local, "urgent", False)
         with self._lock:
@@ -63,7 +67,7 @@ class Client:
             times = sorted(t for t in self._times.get(host, []) if t > now - 60)
             if host == "api.geckoterminal.com":
                 # asi 10 za minútu; pozadie smie 5, zvyšok je rezerva pre teba
-                cap = 10 if urgent else 5
+                cap = 10 if urgent or getattr(self._local, "hurry", False) else 5
                 at = now if len(times) < cap else times[-cap] + 60
                 done = [t for t in times if t <= now]
                 if done:

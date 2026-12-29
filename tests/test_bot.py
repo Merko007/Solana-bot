@@ -107,8 +107,8 @@ class Tests(unittest.TestCase):
         self.bot.scan()
         self.assertEqual(self.bot.state["next_id"], 2)
 
-    def test_take_profit_stop_and_time_limit(self):
-        for factor, reason in ((2.0, "take-profit"), (0.5, "stop-loss"), (1.0, "časový limit")):
+    def test_target_runs_stop_and_time_limit(self):
+        for factor, reason in ((2.0, None), (0.5, "stop-loss"), (1.0, "časový limit")):
             self.tearDown()
             self.setUp()
             self.bought()
@@ -116,7 +116,18 @@ class Tests(unittest.TestCase):
                 self.fake.now += 3700
                 self.bot.state["positions"][POOL]["scanned_until"] = self.fake.now
             self.move(factor)
-            self.assertEqual(self.bot.state["trades"][-1]["reason"], reason)
+            if reason:
+                self.assertEqual(self.bot.state["trades"][-1]["reason"], reason)
+                continue
+            # nad cieľom drží, kým rastie (aj po hodine), predá až pri poklese
+            self.assertEqual(self.bot.state["trades"], [])
+            self.fake.now += 3700
+            self.bot.state["positions"][POOL]["scanned_until"] = self.fake.now
+            self.move(1.2)
+            self.assertEqual(self.bot.state["trades"], [])
+            self.move(0.9)
+            self.assertEqual(self.bot.state["trades"][-1]["reason"], "klesá po cieli")
+            self.assertGreater(self.bot.state["trades"][-1]["pnl"], 0)
 
     def test_manual_evaluate_buy_and_auto_sell(self):
         found = manual.handle(self.bot, {"id": "1", "type": "search", "text": "doggo"})

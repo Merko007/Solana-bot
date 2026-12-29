@@ -109,6 +109,7 @@ function donut(parts){
 const WHY={"predal si ručne":"Predal si ju sám tlačidlom.",
 "stop-loss":"Cena klesla na stop. Predal som, aby strata nerástla.",
 "take-profit":"Dosiahla cieľ, zisk som vybral.",
+"klesá po cieli":"Prešla cieľ, nechal som ju rásť a predal pri prvom poklese.",
 "začal klesať":"Klesla o 5 % od najvyššej ceny po nákupe.",
 "poistený zisk 1":"Prešla zisk 1 a začala klesať, poistil som zisk.",
 "poistený zisk 2":"Prešla zisk 2 a začala klesať, poistil som zisk.",
@@ -169,7 +170,7 @@ uzivatel(d){
   <div class="card"><h2>Nastavenia bota</h2><form id="settings">
   ${field("size","Suma na mincu","% účtu")}${field("risk","Riziko na obchod","%")}${field("daily","Denný limit straty","%")}${field("target","Cieľ","%")}${field("trail","Predaj pri poklese","%")}${field("lock","Po zisku 1 pri poklese","%")}${field("max","Najviac pozícií","ks")}
   <button>Uložiť nastavenia</button></form><p id="saved" class="mute">${esc(savedText)}</p>
-  <p class="mute">Ak je riziko nízke, bot kúpi za menej než je suma na mincu. „Predaj pri poklese“ určuje aj stop.</p></div>
+  <p class="mute">Ak je riziko nízke, bot kúpi za menej než je suma na mincu. „Predaj pri poklese“ určuje aj stop. Po dosiahnutí cieľa bot mincu drží, kým rastie, a predá pri prvom poklese („Po zisku 1 pri poklese“).</p></div>
   <div class="card"><h2>Spojenie</h2>${table([tr("Stav",esc(d.connection)),tr("Posledný sken",esc(d.scan||"prebieha..."))].concat(d.wifi?[tr("Z PC v tej istej Wi-Fi",esc(d.wifi.url)),tr("Meno a PIN",`bot · <b>${esc(d.wifi.pin)}</b>`)]:[]),"")}</div>
   <div class="card"><h2>Výpis pre daň</h2><p class="mute">Uzavreté demo obchody za rok v CSV (otvorí ho Excel). Sú to simulované obchody, do priznania nepatria.</p><button type="button" data-report="2026" class="second">Uložiť výpis 2026</button><button type="button" data-report="2027" class="second">Uložiť výpis 2027</button></div>
   <p class="mute" style="margin-top:12px">Žiadna peňaženka ani skutočné peniaze nie sú pripojené. Seed frázu nikdy nikam nezadávaj.</p>

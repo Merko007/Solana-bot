@@ -81,9 +81,11 @@ class Web:
         try:
             with open(self.saved, "rb") as f:
                 self.payload = f.read()
-            self.cached_view = json.loads(self.payload).get("view")
+            cached = json.loads(self.payload)
+            self.cached_view = cached.get("view")
+            self.last_scan = (cached.get("watch", []), cached.get("scan", ""))
         except (OSError, ValueError, AttributeError):
-            self.payload, self.cached_view = b"{}", None
+            self.payload, self.cached_view, self.last_scan = b"{}", None, ([], "")
 
     def record(self, ts, equity):
         if self.history and ts - self.history[-1][0] < 900:
@@ -132,7 +134,8 @@ class Web:
             "profit": equity + st.get("withdrawn", 0) - st["initial_capital"],
             "dayLoss": bot.daily_loss(), "dayLeft": bot.daily_remaining(),
             "halted": st["day"]["halted"], "maxPositions": cfg["max_positions"],
-            "wifi": self.wifi() if callable(self.wifi) else self.wifi, "watched": len(bot.pairs), "watch": getattr(bot, "watch", []), "scan": bot.scan_info,
+            "wifi": self.wifi() if callable(self.wifi) else self.wifi, "watched": len(bot.pairs), "watch": bot.watch or self.last_scan[0],
+            "scan": bot.scan_info or self.last_scan[1],
             "positions": positions, "signals": signals,
             "settings": settings.current(cfg),
             "stats": stats(st["trades"]), "trades": st["trades"][-20:][::-1], "tradeCount": len(st["trades"]),

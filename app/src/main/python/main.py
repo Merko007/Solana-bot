@@ -217,7 +217,9 @@ def main(argv=None, stop=None, web=None, data_dir=None, owner=None, view=False):
             try:
                 if time.time() >= next_scan:
                     started = time.time()
+                    client.hurry(not next_scan)
                     bot.scan()
+                    client.hurry(False)
                     next_scan = started + cfg["scan_interval_seconds"]
                 else:
                     bot.check_exits()

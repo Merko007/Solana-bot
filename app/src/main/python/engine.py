@@ -60,6 +60,8 @@ def levels(p):
 def sell_line(p, peak, cfg):
     """Cena, pod ktorou sa predá po poklese, a dôvod. Po zisku 1 sa stráži tesnejšie."""
     first, second = levels(p)
+    if peak >= p["take"]:          # nad cieľom drží, kým rastie; predá pri prvom poklese
+        return peak * (1 - cfg["lock_trail"]), "klesá po cieli"
     if peak >= first:
         return peak * (1 - cfg["lock_trail"]), "poistený zisk %d" % (2 if peak >= second else 1)
     return peak * (1 - cfg["trailing_stop"]), "začal klesať"
@@ -287,9 +289,10 @@ class Bot:
             if c["low"] / p["fx"] <= line:
                 return self.close_position(pool, min(c["open"] / p["fx"], line) * (1 - slip),
                                            why + " (spätne)")
-            if c["high"] / p["fx"] >= p["take"]:
-                return self.close_position(pool, p["take"] * (1 - slip), "take-profit (spätne)")
             peak = max(peak, c["high"] / p["fx"])
+        with self.lock:
+            if pool in self.state["positions"]:
+                self.commit(lambda: self.state["positions"][pool].update(peak=peak))
 
     def check_exits(self):
         cfg, held = self.cfg, list(self.state["positions"])
@@ -336,11 +339,9 @@ class Bot:
                     self.close_position(pool, price * 0.8, "pokles likvidity")
                 elif price <= p["stop"]:
                     self.close_position(pool, price * (1 - slip), "stop-loss")
-                elif price >= p["take"]:
-                    self.close_position(pool, p["take"] * (1 - slip), "take-profit")
                 elif price <= sell_line(p, peak, cfg)[0]:
                     self.close_position(pool, price * (1 - slip), sell_line(p, peak, cfg)[1])
-                elif now - p["opened_ts"] >= cfg["max_hold_hours"] * 3600:
+                elif peak < p["take"] and now - p["opened_ts"] >= cfg["max_hold_hours"] * 3600:
                     self.close_position(pool, price * (1 - slip), "časový limit")
         self.commit(self.update_day)
 
@@ -436,19 +437,29 @@ class Bot:
                 log.warning("%s: %s", p["name"], e)
         return None
 
+    def preview(self, pools, now):
+        rows = []
+        for p in pools:
+            reason = pool_filter(p, self.cfg, now)
+            rows.append({"pool": p["pool"], "name": p["name"], "mint": p["mint"], "usd": p["price"],
+                         "change": p["change_h24"], "status": reason or "kontroluje sa…",
+                         "passed": not reason})
+        self.watch = sorted(rows, key=lambda r: -r["change"])
+        self.on_update()
+
     def scan(self):
         cfg, now = self.cfg, self.clock()
         fx = self.client.eurusd()      # rýchla odpoveď: spojenie funguje
         self.connection = "OK (online)"
         self.on_update()
-        for pool in list(self.state["positions"]):
-            self.load_chart(pool)      # grafy kúpených mincí ako prvé
         found = {}
-        for page in (1, 2):
-            for p in self.client.trending(page):
+        early = not self.watch         # prvý sken: zoznam ukazovať priebežne
+        for load in (lambda: self.client.trending(1), lambda: self.client.trending(2),
+                     self.client.new_pools):
+            for p in load():
                 found.setdefault(p["mint"], p)
-        for p in self.client.new_pools():
-            found.setdefault(p["mint"], p)
+            if early:
+                self.preview(found.values(), now)
         self.connection = "OK (online)"
         good = sorted((p for p in found.values() if not pool_filter(p, cfg, now)),
                       key=lambda p: -p["volume"])[:cfg["max_candidates"]]
