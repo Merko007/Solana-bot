@@ -135,7 +135,25 @@ function learnCard(l){
     tr("Nákupy podľa teba",`${l.own} · <span class="${cls(l.ownPnl)}">${sign(l.ownPnl)}</span>`)],"")}
     <button type="button" class="${l.buy&&!l.paused?"":"second"}" data-learn="buy" data-on="${l.buy&&!l.paused?"":"1"}">Nakupovať podľa mňa: ${l.buy&&!l.paused?"zapnuté":"vypnuté"}</button>
     <button type="button" class="${l.myexit?"":"second"}" data-learn="myexit" data-on="${l.myexit?"":"1"}">Moje mince predávam sám: ${l.myexit?"áno":"nie"}</button>
+    <button type="button" class="${l.kelly?"":"second"}" data-learn="kelly" data-on="${l.kelly?"":"1"}">Kellyho pravidlo: ${l.kelly?"zapnuté":"vypnuté"}</button>
+    ${table(Object.entries(l.kellyBy||{}).map(([k,x])=>tr(esc(k),x.f===null?`čaká na obchody (${x.n} z ${l.kellyMin})`:!l.kelly?"vypnuté":x.f<=0?`<span class="down">nekupuje, prerába</span>`:`riziko najviac ${(x.f*25).toFixed(1)} %`)),"")}
+    <p class="mute">Kellyho pravidlo platí pre nákupy bota: podľa jeho výsledkov zníži sumu, a keď prerába, prestane kupovať.</p>
     <p class="mute">Pri „áno“ bot tvoje mince nepredá nikdy, ani pri veľkom páde. Môžeš prísť o celú vloženú sumu. Učenie je odhad z podobnosti, zisk nezaručuje.</p></div>`;
+}
+function proCard(x){
+  if(!x) return "";
+  const pc=(v,n=1)=>v===null||v===undefined?"čakám na údaje":(v*100).toFixed(n)+" %";
+  const year=x.funding===undefined?null:x.funding*24*365, b=x.basis;
+  const gap=x.spread===undefined?null:Math.abs(x.spread);
+  let h=`<div class="card"><h2>Profi nástroje <span class="mute">simulácia</span></h2>${table([
+    tr("Financovanie SOL za rok",pc(year)),
+    tr("Rozdiel ceny SOL (DEX a CEX)",gap===null?"čakám na údaje":`${pc(x.spread,2)}<div class="mute">${gap>x.arbCost?"väčší než náklady":"menší než náklady "+pc(x.arbCost)}</div>`),
+    tr("VaR 99 % tvojich pozícií za deň",x.positionVar===null||x.positionVar===undefined?"žiadne pozície":eur(x.positionVar))],"")}`;
+  if(x.coins&&x.coins.length) h+=`<p class="mute">Trh za posledný týždeň: súvislosť so SOL (1 = hýbu sa spolu) a VaR 99 % za deň.</p>${table(x.coins.map(c=>tr(esc(c.name),`${c.corr===null?"–":c.corr.toFixed(2)} · ${c.var===null?"–":pc(c.var)}`)),"")}`;
+  h+=`<p><b>Basis obchod</b> (kúpa SOL a rovnako veľký short)</p>`;
+  h+=b?`${table([tr("Vložené",eur(b.amount)),tr("Pripísané financovanie",`<span class="${cls(b.earned)}">${sign(b.earned)}</span>`),tr("Poplatky spolu po zavretí",eur(b.fee+b.amount*x.basisCost/2))],"")}<button type="button" class="second" data-basis="close">Zavrieť basis obchod</button>`
+    :`<button type="button" class="second" data-basis="open" data-amount="50">Vložiť 50 € virtuálne</button><button type="button" class="second" data-basis="open" data-amount="100">Vložiť 100 € virtuálne</button>`;
+  return h+`<p class="mute">Smer ceny sa vyruší, zarába iba financovanie. Môže byť aj záporné a poplatky treba najprv zarobiť späť. Skutočný short sa dá aj zlikvidovať.</p></div>`;
 }
 const PAGES={
 hlavne(d){
@@ -165,7 +183,7 @@ mince(d){
 },
 zaraba(d){
   const all=Object.values(d.stats).reduce((a,s)=>({n:a.n+s.n,wins:a.wins+s.wins,pnl:a.pnl+s.pnl}),{n:0,wins:0,pnl:0});
-  return learnCard(d.learning)+`<div class="hero"><span class="mute">Uzavreté obchody spolu</span><div class="big ${cls(all.pnl)}">${sign(all.pnl)}</div>
+  return learnCard(d.learning)+proCard(d.pro)+`<div class="hero"><span class="mute">Uzavreté obchody spolu</span><div class="big ${cls(all.pnl)}">${sign(all.pnl)}</div>
   <div class="mute">${all.wins} z ${all.n} v zisku</div></div><div class="card"><h2>Podľa druhu nákupu</h2>${table(
     Object.entries(d.stats).map(([k,s])=>tr(`${esc(k)}<div class="mute">${s.wins} z ${s.n} v zisku (${Math.round(s.wins/s.n*100)} %)</div>`,`<span class="${cls(s.pnl)}">${sign(s.pnl)}</span>`)),"Po prvých predajoch")}</div>`;
 },

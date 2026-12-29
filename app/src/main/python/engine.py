@@ -165,7 +165,8 @@ class Bot:
     def equity(self):
         fee = self.cfg["fee_rate"]
         with self.lock:
-            return self.state["cash"] + sum(p["qty"] * self.price(k) * (1 - fee)
+            basis = self.state.get("basis")
+            return (basis["amount"] + basis["earned"] if basis else 0) + self.state["cash"] + sum(p["qty"] * self.price(k) * (1 - fee)
                                             for k, p in self.state["positions"].items())
 
     def update_day(self):
@@ -217,7 +218,14 @@ class Bot:
         stop, take = entry * (1 - stop_pct), entry * (1 + cfg["reward_risk"] * stop_pct)
         loss_share = (1 + fee) - (1 - stop_pct) * (1 - slip) * (1 - fee)
         equity = self.equity()
-        cost = min((equity * cfg["risk_per_trade"] - 2 * net) / loss_share,
+        risk = cfg["risk_per_trade"]
+        if learn.settings(st)["kelly"]:
+            f = learn.kelly(st["trades"], kind)
+            if f is not None:                  # riziko iba znižuje, nikdy nezvyšuje
+                if f <= 0:
+                    return False
+                risk = min(risk, f * learn.KELLY_PART)
+        cost = min((equity * risk - 2 * net) / loss_share,
                    equity * cfg["max_position_fraction"], (st["cash"] - net) / (1 + fee))
         if cost < cfg["min_trade_eur"] or cost * loss_share + 2 * net > self.daily_remaining() + 1e-9:
             return False

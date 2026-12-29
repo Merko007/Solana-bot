@@ -168,3 +168,10 @@ document.addEventListener("click",async e=>{
   await fetch("/akcia",{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify({type:"learn",key:b.dataset.learn,on:!!b.dataset.on})});
   load();
 });
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-basis]");
+  if(!b||!confirm(b.dataset.basis==="open"?`Vložiť ${b.dataset.amount} € virtuálne do basis obchodu?`:"Zavrieť basis obchod?")) return;
+  const r=await fetch("/akcia",{method:"POST",headers:{"Content-Type":"application/json","X-Token":TOKEN},body:JSON.stringify({type:"basis",action:b.dataset.basis,amount:b.dataset.amount})});
+  const out=await r.json();
+  if(out.type==="error") alert(out.message); else load();
+});

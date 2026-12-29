@@ -13,6 +13,7 @@ import sys
 import time
 
 import manual
+import pro
 from api import ApiError, Client
 from engine import Bot
 from store import StateError, Store
@@ -186,7 +187,7 @@ def main(argv=None, stop=None, web=None, data_dir=None, owner=None, view=False):
             return {"type": "error", "message": "Konto sa práve odhlásilo."}
 
     def act(job):
-        if view and job.get("type") in ("buy", "sell", "deposit", "withdraw", "settings", "learn"):
+        if view and job.get("type") in ("buy", "sell", "deposit", "withdraw", "settings", "learn", "basis"):
             return {"type": "error", "message": "Obchoduje iné zariadenie. Ťukni na „Obchodovať tu“."}
         if job.get("type") == "settings":
             try:
@@ -195,13 +196,13 @@ def main(argv=None, stop=None, web=None, data_dir=None, owner=None, view=False):
                 return {"type": "error", "message": str(e)[:150]}
         else:
             out = manual.handle(bot, job)
-        if out["type"] in ("buy", "sell", "money", "settings", "learn"):
+        if out["type"] in ("buy", "sell", "money", "settings", "learn", "basis"):
             web.update(bot)
         return out
 
     web.handler = handle
     bot.on_update = lambda: web.update(bot)
-    next_scan = 0
+    next_scan = next_pro = 0
     try:
         if view:                        # iba zobrazenie: žiadne skeny, nákupy ani predaje
             bot.connection = "OK (online)"
@@ -224,6 +225,10 @@ def main(argv=None, stop=None, web=None, data_dir=None, owner=None, view=False):
                 else:
                     bot.check_exits()
                     bot.check_new()
+                if time.time() >= next_pro:          # raz za 15 minút
+                    next_pro = time.time() + 900
+                    pro.refresh(bot)
+                pro.accrue(bot)
             except (ApiError, OSError) as e:
                 bot.connection = "CHYBA"
                 note = str(e)[:120]

@@ -15,6 +15,11 @@ jobs:
           python-version: "3.11"
       - name: Testy bota
         run: python -m unittest discover -s tests -q
+      - name: Živá kontrola verejných zdrojov
+        continue-on-error: true
+        run: |
+          cd app/src/main/python
+          python -B -c 'import types,time,api,pro; b=types.SimpleNamespace(client=api.Client(), clock=time.time); pro.refresh(b); print("PROFI", b.pro)'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

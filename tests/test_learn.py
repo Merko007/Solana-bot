@@ -50,6 +50,18 @@ class LearnTest(unittest.TestCase):
         manual.set_learning(self.bot, "buy", True)
         self.assertFalse(learn.paused(self.bot.state))
 
+    def test_kelly_stops_a_losing_strategy(self):
+        row = lambda pnl: {"kind": "signál", "qty": 1.0, "entry": 10.0, "pnl": pnl}
+        self.assertIsNone(learn.kelly([row(-1)] * 29, "signál"))
+        self.assertLess(learn.kelly([row(1)] + [row(-1)] * 29, "signál"), 0)
+        self.assertAlmostEqual(learn.kelly([row(2), row(-1)] * 20, "signál"), 0.25)
+        self.bot.state["trades"] = [row(-1)] * 30
+        self.bot.scan()
+        self.assertEqual(self.bot.state["positions"], {})
+        manual.set_learning(self.bot, "kelly", False)
+        self.bot.scan()
+        self.assertIn(POOL, self.bot.state["positions"])
+
     def test_my_coins_are_never_sold_by_bot(self):
         manual.buy(self.bot, POOL, 20)
         manual.set_learning(self.bot, "myexit", True)      # platí aj pre už kúpené

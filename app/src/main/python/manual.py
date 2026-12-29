@@ -4,6 +4,7 @@ import math
 import time
 
 import learn
+import pro
 import report
 from api import ApiError, check
 from engine import late_problem, pool_filter, safety_problem, signal_from
@@ -172,7 +173,7 @@ def virtual_money(bot, amount, direction):
 
 
 def set_learning(bot, key, on):
-    if key not in ("buy", "myexit"):
+    if key not in ("buy", "myexit", "kelly"):
         raise ApiError("Neznáme nastavenie.")
     with bot.lock:
         def mutate():
@@ -190,6 +191,17 @@ def set_learning(bot, key, on):
     return {"type": "learn"}
 
 
+def basis(bot, action, amount):
+    stamp = lambda x: time.strftime("%Y-%m-%d %H:%M", time.localtime(x))
+    if action == "open":
+        pro.open_basis(bot, amount)
+    elif action == "close":
+        pro.close_basis(bot, stamp)
+    else:
+        raise ApiError("Neznáma požiadavka.")
+    return {"type": "basis"}
+
+
 def handle(bot, job):
     try:
         kind = job.get("type")
@@ -201,6 +213,8 @@ def handle(bot, job):
             out = virtual_money(bot, job.get("amount"), 1 if kind == "deposit" else -1)
         elif kind == "learn":
             out = set_learning(bot, job.get("key"), job.get("on") is True)
+        elif kind == "basis":
+            out = basis(bot, job.get("action"), job.get("amount"))
         elif kind == "report":
             year = int(job.get("year") or time.localtime().tm_year)
             with bot.lock:

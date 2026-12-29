@@ -6,6 +6,7 @@ import json
 import learn
 import logging
 import os
+import pro
 import secrets
 import settings
 import threading
@@ -138,7 +139,7 @@ class Web:
             "halted": st["day"]["halted"], "maxPositions": cfg["max_positions"],
             "wifi": self.wifi() if callable(self.wifi) else self.wifi, "watched": len(bot.pairs), "watch": bot.watch or self.last_scan[0],
             "scan": bot.scan_info or self.last_scan[1],
-            "positions": positions, "signals": signals, "learning": learn.status(st),
+            "positions": positions, "signals": signals, "learning": learn.status(st), "pro": pro.status(bot),
             "settings": settings.current(cfg),
             "stats": stats(st["trades"]), "trades": st["trades"][-20:][::-1], "tradeCount": len(st["trades"]),
             "history": self.history + [[now, equity]]}).encode("utf-8")

@@ -10,6 +10,8 @@ import statistics
 import time
 
 KIND = "podľa teba"
+BOT_KINDS = ("signál", KIND)
+KELLY_MIN, KELLY_PART = 30, 0.25       # od koľkých obchodov a aká časť Kellyho (štvrtina)
 NEED_TRADES, NEED_WINS, NEIGHBOURS, GUARD = 10, 5, 5, 8
 SCALE = {"h1": 20.0, "h24": 100.0, "liq": 0.5, "vol": 0.5, "age": 0.7, "ratio": 0.5}
 
@@ -26,7 +28,7 @@ def features(p, now):
 
 
 def settings(state):
-    return dict({"buy": True, "myexit": False, "since": 0}, **state.get("learn", {}))
+    return dict({"buy": True, "myexit": False, "since": 0, "kelly": True}, **state.get("learn", {}))
 
 
 def examples(trades):
@@ -76,9 +78,28 @@ def paused(state):
     return len(last) >= GUARD and sum(t["pnl"] for t in last) < 0
 
 
+def kelly(trades, kind):
+    """Kellyho kritérium f = W - (1 - W) / R z posledných obchodov; None, kým je ich málo."""
+    last = [t for t in trades if t.get("kind") == kind and t.get("qty") and t.get("entry")][-100:]
+    if len(last) < KELLY_MIN:
+        return None
+    results = [t["pnl"] / (t["qty"] * t["entry"]) for t in last]
+    wins = [r for r in results if r > 0]
+    losses = [-r for r in results if r <= 0]
+    if not wins:
+        return -1.0
+    if not sum(losses):
+        return 1.0
+    share = len(wins) / len(results)
+    ratio = (sum(wins) / len(wins)) / (sum(losses) / len(losses))
+    return share - (1 - share) / ratio
+
+
 def status(state):
     done, own = examples(state["trades"]), own_trades(state)
     return dict(settings(state), examples=len(done), wins=sum(t["pnl"] > 0 for t in done),
                 need=NEED_TRADES, needWins=NEED_WINS, ready=ready(state["trades"]),
                 paused=paused(state), exits=exits(state["trades"]),
-                own=len(own), ownPnl=sum(t["pnl"] for t in own))
+                own=len(own), ownPnl=sum(t["pnl"] for t in own), kellyMin=KELLY_MIN,
+                kellyBy={k: {"n": sum(t.get("kind") == k for t in state["trades"]),
+                             "f": kelly(state["trades"], k)} for k in BOT_KINDS})
