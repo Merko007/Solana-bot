@@ -26,7 +26,7 @@ class Market:
             hit = self.cache.get(key)
         if hit and time.time() - hit[0] < 30:
             return hit[1]
-        url = GECKO + "pools/%s/ohlcv/%s?aggregate=%d&limit=%d&currency=usd" % (pool, kind, step, 1000 if before else 500)
+        url = GECKO + "pools/%s/ohlcv/%s?aggregate=%d&limit=1000&currency=usd" % (pool, kind, step)
         if before:
             url += "&before_timestamp=%d" % before
         data = self.client._get(url, 0.5)
