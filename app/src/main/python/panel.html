@@ -220,6 +220,7 @@ uzivatel(d){
   <div class="card"><h2>Spojenie</h2>${table([tr("Stav",esc(d.connection)),tr("Posledný sken",esc(d.scan||"prebieha..."))].concat(d.wifi?[tr("Z PC v tej istej Wi-Fi",esc(d.wifi.url)),tr("Meno a PIN",`bot · <b>${esc(d.wifi.pin)}</b>`)]:[]),"")}</div>
   <div class="card"><h2>Výpis pre daň</h2><p class="mute">Uzavreté demo obchody za rok v CSV (otvorí ho Excel). Sú to simulované obchody, do priznania nepatria.</p><button type="button" data-report="2026" class="second">Uložiť výpis 2026</button><button type="button" data-report="2027" class="second">Uložiť výpis 2027</button></div>
   <p class="mute" style="margin-top:12px">Žiadna peňaženka ani skutočné peniaze nie sú pripojené. Seed frázu nikdy nikam nezadávaj.</p>
+  ${window.Drax&&Drax.adsPrivacyRequired&&Drax.adsPrivacyRequired()?`<button type="button" class="second" onclick="Drax.adsPrivacy()">Súhlas s reklamami</button>`:""}
   <p style="text-align:center;font-size:12px;margin-top:20px"><a href="/pravne" style="color:var(--mute)">Právne informácie</a></p>`;
 }};
 let dirty=false, savedText="", moneyText="", passedFirst=false;

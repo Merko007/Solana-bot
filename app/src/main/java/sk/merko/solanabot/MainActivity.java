@@ -26,6 +26,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.credentials.CreateCredentialResponse;
@@ -63,9 +64,11 @@ import java.util.concurrent.Executor;
 public class MainActivity extends Activity {
     private static final String PANEL = "http://127.0.0.1:8767/";
     private static final List<String> LINKS = Arrays.asList(
-            "www.financnasprava.sk", "dataprotection.gov.sk", "www.tradingview.com");
+            "www.financnasprava.sk", "dataprotection.gov.sk", "www.tradingview.com",
+            "policies.google.com");
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView web;
+    private Ads ads;
     private String start = PANEL;
     private String fileText = "";
 
@@ -130,7 +133,15 @@ public class MainActivity extends Activity {
         FrameLayout frame = new FrameLayout(this);
         frame.setBackgroundColor(0xFF0B0E13);
         frame.setFitsSystemWindows(true);
-        frame.addView(web);
+        // reklama je hore, aby sa na ňu neťukalo omylom pri spodnej ponuke
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout adHolder = new FrameLayout(this);
+        column.addView(adHolder, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        column.addView(web, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        frame.addView(column);
+        ads = new Ads(this, adHolder);
         // jediná vec, ktorú stránka smie od aplikácie chcieť: otvoriť výber Google účtu
         web.addJavascriptInterface(new Object() {
             @JavascriptInterface
@@ -139,6 +150,16 @@ public class MainActivity extends Activity {
             }
 
             // podľa verzie sa po aktualizácii znova ukáže úvodná stránka
+            @JavascriptInterface
+            public boolean adsPrivacyRequired() {
+                return ads != null && ads.privacyRequired();
+            }
+
+            @JavascriptInterface
+            public void adsPrivacy() {
+                runOnUiThread(() -> ads.privacyForm());
+            }
+
             @JavascriptInterface
             public String version() {
                 try {
@@ -407,6 +428,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (ads != null) {
+            ads.destroy();
+        }
         web.destroy();
         super.onDestroy();
     }
