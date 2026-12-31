@@ -46,6 +46,8 @@ class Web:
         with open(os.path.join(os.path.dirname(page_path), "ui.js"), encoding="utf-8") as f:
             script = f.read()
         self.token = secrets.token_hex(16)
+        with open(os.path.join(os.path.dirname(page_path), "lessons.js"), encoding="utf-8") as f:
+            page = page.replace("/*LEKCIE*/", f.read())
         self.page = page.replace("/*UI*/", script.replace("__TOKEN__", self.token)).encode("utf-8")
         self.wifi = None
         self.handler = lambda job: {"type": "error", "message": "Bot sa ešte spúšťa."}

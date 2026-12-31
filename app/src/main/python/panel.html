@@ -57,17 +57,27 @@ main>.tiles{grid-template-columns:repeat(4,1fr)}
 }
 button{background:#2a6fca}button.icon{background:var(--card)}button.sell{background:var(--down)}button.second,button.pick,.ranges button{background:var(--bg)}.ranges button.on{background:#2a6fca}
 :focus-visible{outline:3px solid #7ab8ff;outline-offset:2px}
+article.text p,article.text ul,article.text ol{margin-top:10px}article.text ul,article.text ol{padding-left:20px}article.text li{margin-top:5px}
+h3{font-size:15px;margin-top:18px;color:#8cc0ff}.fig{margin:12px 0;background:var(--bg);border-radius:12px;padding:10px}.fig figcaption{color:var(--mute);font-size:13px;margin-top:6px}
+.formula{background:var(--bg);border-radius:10px;padding:10px;text-align:center;font-weight:600}
+.lesson{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none}a.lesson.card{padding:14px;border:1px solid var(--line)}
+.back{color:#7ab8ff;text-decoration:none;display:block;padding:8px 0}#app a{color:#7ab8ff}#app a.lesson{color:var(--text)}
+.bar{height:8px;background:var(--line);border-radius:4px;margin:6px 0 10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--up)}
+button.pick.good{border-color:var(--up);background:#3fbf7f26}button.pick.bad{border-color:var(--down);background:#f0716b26}.q{margin-top:14px}
+dt{font-weight:700;margin-top:12px}dd{color:var(--mute);margin:0}
+main[data-tab=ucenie]>*{grid-column:1/-1}
 .mini{width:100%;height:440px;border:0;display:block;margin:8px 0;border-radius:10px;background:var(--bg)}
 </style></head><body>
-<header><div><strong class="brand">DRAX</strong><h1 id="title">Hlavné</h1><small class="demo">DEMO</small></div>
+<header><div><strong class="brand">DRAX</strong><h1 id="title">Učiť sa</h1><small class="demo">DEMO</small></div>
 <button class="icon" id="open" aria-label="Vyhľadať mincu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button></header>
 <main id="app"><p class="mute">Načítavam…</p></main>
 <div id="sheet" hidden><div>
 <div class="row"><h2 style="margin:0">Vyhľadať mincu</h2><button class="icon" id="close" aria-label="Zavrieť"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <form id="ask"><input id="q" placeholder="Názov mince alebo adresa" aria-label="Názov mince alebo adresa" autocomplete="off"><button>Vyhodnotiť</button></form>
 <div id="result"></div></div></div>
-<nav><a href="#hlavne" data-tab="hlavne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Hlavné</a><a href="#mince" data-tab="mince"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Mince</a><a href="#zaraba" data-tab="zaraba"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Zarába</a><a href="#obchody" data-tab="obchody"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Obchody</a><a href="#uzivatel" data-tab="uzivatel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Užívateľ</a></nav>
+<nav><a href="#ucenie" data-tab="ucenie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h7a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H2zM22 4h-7a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H22z"/></svg>Učiť sa</a><a href="#hlavne" data-tab="hlavne"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Tréning</a><a href="#mince" data-tab="mince"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Mince</a><a href="#obchody" data-tab="obchody"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Výsledky</a><a href="#uzivatel" data-tab="uzivatel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Užívateľ</a></nav>
 <script>
+/*LEKCIE*/
 const C=["var(--c1)","var(--c2)","var(--c3)","var(--c4)","var(--c5)"];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const eur=x=>x.toFixed(2).replace(".",",")+" €";
@@ -117,8 +127,8 @@ const WHY={"predal si ručne":"Predal si ju sám tlačidlom.",
 "pokles likvidity":"Z burzy zmizla polovica peňazí (možný podvod). Predal som s veľkou zľavou.",
 "token zmizol, strata 100 %":"Mincu sa už nedá nájsť. Rátam ju ako úplnú stratu."};
 const why=r=>{const late=r.endsWith(" (spätne)"),k=late?r.slice(0,-9):r;return (WHY[k]||r)+(late?" (Zistené dodatočne po výpadku.)":"");};
-const TITLES={hlavne:"Hlavné",mince:"Porovnávané mince",zaraba:"Čo zarába",obchody:"Uzavreté obchody",uzivatel:"Užívateľ"};
-const tab=()=>{const t=location.hash.slice(1);return TITLES[t]?t:"hlavne";};
+const TITLES={ucenie:"Učiť sa",hlavne:"Tréning",mince:"Porovnávané mince",obchody:"Výsledky",uzivatel:"Užívateľ"};
+const tab=()=>{const t=location.hash.slice(1).split("/")[0];return TITLES[t]?t:"ucenie";};
 const table=(rows,empty)=>`<table>${rows.join("")||`<tr><td>${empty}</td><td></td></tr>`}</table>`;
 const tr=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`;
 const move=x=>`<span class="${cls(x)}">${x>=0?"+":""}${x.toFixed(1)} %</span>`;
@@ -158,7 +168,7 @@ function proCard(x){
 const PAGES={
 hlavne(d){
   const pnl=d.profit;
-  let h=`<div class="hero"><span class="mute">Hodnota účtu</span><div class="big">${eur(d.equity)}</div>
+  let h=`<div class="card"><p><b>Tréning nanečisto.</b> Peniaze sú virtuálne. <a href="#ucenie/kupit">Kedy kúpiť</a> · <a href="#ucenie/predat">Kedy predať</a> · <a href="#ucenie/sviecky">Ako čítať graf</a></p></div><div class="hero"><span class="mute">Hodnota účtu</span><div class="big">${eur(d.equity)}</div>
   <div class="${cls(pnl)}">${sign(pnl)} (${(pnl/d.initial*100).toFixed(2)} %) od začiatku</div></div>
   <div class="tiles">
   <div class="card"><span class="mute">Voľná hotovosť</span><b>${eur(d.cash)}</b></div>
@@ -181,14 +191,14 @@ mince(d){
   return `<div class="card"><button type="button" id="passed" class="${passedFirst?"":"second"}" aria-pressed="${passedFirst}">${passedFirst?"✓ ":""}Prešli filtrom navrch (${good.length})</button><p class="mute">Ťukni na mincu a ukáže sa graf. ✅ = prešla filtrom trhu.<br>Posledný sken: ${esc(d.scan||"prebieha...")}</p>${table(
     list.map(w=>tr(`<a href="#" style="color:var(--c1)" data-pool="${esc(w.pool)}">${w.passed?"✅ ":""}${esc(w.name)}</a><div class="mute">${esc(w.status)}</div>`,`$${num(w.usd)}<div>${move(w.change)} / 24 h</div>`)),"Zoznam sa zobrazí po skene")}</div>`;
 },
-zaraba(d){
+results(d){
   const all=Object.values(d.stats).reduce((a,s)=>({n:a.n+s.n,wins:a.wins+s.wins,pnl:a.pnl+s.pnl}),{n:0,wins:0,pnl:0});
-  return learnCard(d.learning)+proCard(d.pro)+`<div class="hero"><span class="mute">Uzavreté obchody spolu</span><div class="big ${cls(all.pnl)}">${sign(all.pnl)}</div>
+  return `<div class="hero"><span class="mute">Uzavreté obchody spolu</span><div class="big ${cls(all.pnl)}">${sign(all.pnl)}</div>
   <div class="mute">${all.wins} z ${all.n} v zisku</div></div><div class="card"><h2>Podľa druhu nákupu</h2>${table(
-    Object.entries(d.stats).map(([k,s])=>tr(`${esc(k)}<div class="mute">${s.wins} z ${s.n} v zisku (${Math.round(s.wins/s.n*100)} %)</div>`,`<span class="${cls(s.pnl)}">${sign(s.pnl)}</span>`)),"Po prvých predajoch")}</div>`;
+    Object.entries(d.stats).map(([k,s])=>tr(`${esc(k)}<div class="mute">${s.wins} z ${s.n} v zisku (${Math.round(s.wins/s.n*100)} %)</div>`,`<span class="${cls(s.pnl)}">${sign(s.pnl)}</span>`)),"Po prvých predajoch")}</div>`+learnCard(d.learning)+proCard(d.pro);
 },
 obchody(d){
-  return `<div class="card"><div class="mute">Spolu ${d.tradeCount}, zobrazených posledných ${d.trades.length}. </div>${table(
+  return PAGES.results(d)+`<div class="card"><h2>Uzavreté obchody</h2><div class="mute">Spolu ${d.tradeCount}, zobrazených posledných ${d.trades.length}. </div>${table(
     d.trades.map(t=>tr(`<b>${esc(t.pair)}</b><div class="mute">${esc(t.closed)} · ${esc(t.kind||"")}<br>nákup ${num(t.entry)} → predaj ${num(t.exit)}</div><div><b>Prečo predal:</b> ${esc(why(t.reason))}</div>`,`<span class="${cls(t.pnl)}">${sign(t.pnl)}</span>`)),"Zatiaľ žiadne")}</div>`;
 },
 uzivatel(d){
@@ -225,7 +235,21 @@ document.addEventListener("click",e=>{
   try{localStorage.setItem("passedFirst",passedFirst?"1":"0");}catch(err){}
   if(last) draw(last);
 });
+function drawLearn(){
+  const app=document.getElementById("app");
+  if(app.dataset.route!==location.hash){          // obnovenie údajov lekciu neprekreslí
+    app.dataset.route=location.hash; app.dataset.tab="ucenie";
+    app.innerHTML=learnPage(location.hash.split("/")[1]);
+  }
+  mark("ucenie");
+}
+function mark(t){
+  document.getElementById("title").textContent=TITLES[t];
+  document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.tab===t));
+}
 function draw(d){
+  if(tab()==="ucenie") return drawLearn();
+  delete document.getElementById("app").dataset.route;
   if(tab()==="uzivatel"&&dirty&&document.getElementById("settings")) return;
   const t=tab(), age=Date.now()/1000-d.updated;
   let h="";
@@ -236,16 +260,22 @@ function draw(d){
   const app=document.getElementById("app");
   render(app,t,h+PAGES[t](d));
   levelsOnCharts(app,d);
-  document.getElementById("title").textContent=TITLES[t];
-  document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.tab===t));
+  mark(t);
 }
-window.addEventListener("hashchange",()=>{dirty=false;savedText="";moneyText="";if(last)draw(last);scrollTo(0,0);});
+window.addEventListener("hashchange",()=>{
+  dirty=false;savedText="";moneyText="";
+  if(tab()==="ucenie") drawLearn();
+  else if(last) draw(last);
+  else{const app=document.getElementById("app");delete app.dataset.route;app.dataset.tab="";app.innerHTML='<p class="mute">Načítavam…</p>';mark(tab());}
+  scrollTo(0,0);
+});
 let last=null, misses=0;
 const opened=Date.now();
 async function load(){
   try{const d=await (await fetch("/stav",{cache:"no-store"})).json(); misses=0; if(d.updated){last=d;draw(d);}}
   catch(e){ if(++misses>=3&&last){last.connection="bot neodpovedá";draw(last);} }
 }
+if(tab()==="ucenie") drawLearn(); else mark(tab());      // lekcie netreba čakať
 load(); setInterval(load,10000);
 const early=setInterval(()=>{if(last) clearInterval(early); else load();},300);   // po štarte netreba čakať 10 s
 if("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(()=>{});
