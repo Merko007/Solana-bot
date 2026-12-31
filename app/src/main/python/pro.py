@@ -12,6 +12,7 @@ COINS = {"SOL": "SOLUSD", "BTC": "XBTUSD", "ETH": "ETHUSD", "JUP": "JUPUSD", "RA
 Z99 = 2.326                # 99 % pri normálnom rozdelení
 TAKER = 0.0026             # poplatok za každý obchod jednej nohy
 ARB_COST = 0.008           # poplatky a sklz na oboch burzách
+SOL_MINT = "So11111111111111111111111111111111111111112"   # pravý SOL, nie menovec
 MIN_BASIS = 20.0
 
 
@@ -62,10 +63,13 @@ def hourly_closes(client, pair):
 
 def spread(client, cex):
     """Rozdiel ceny SOL na decentralizovanej a centralizovanej burze."""
-    pools = [p for p in client._dex_list("search?q=SOL%2FUSDC") if p["name"] == "SOL" and p["quote"] == "USDC"]
+    pools = [p for p in client._dex_list("search?q=SOL%2FUSDC") if p["mint"] == SOL_MINT and p["quote"] == "USDC"]
     if not pools or cex <= 0:
         raise ApiError("cena na DEX nie je dostupná")
-    return max(pools, key=lambda p: p["volume"])["price"] / cex - 1
+    gap = max(pools, key=lambda p: p["volume"])["price"] / cex - 1
+    if abs(gap) > 0.05:                  # taký rozdiel pri SOL znamená zlý údaj
+        raise ApiError("nezmyselná cena na DEX")
+    return gap
 
 
 def refresh(bot):

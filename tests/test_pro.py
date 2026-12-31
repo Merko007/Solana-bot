@@ -26,6 +26,15 @@ class ProTest(unittest.TestCase):
         self.bot.client.transport = lambda url, timeout: json.dumps(answer).encode()
         self.assertAlmostEqual(pro.funding(self.bot.client), 0.00001)
 
+    def test_spread_ignores_fake_sol(self):
+        def pair(mint, price, volume):
+            return {"chainId": "solana", "pairAddress": "Q" * 44, "priceUsd": str(price),
+                    "baseToken": {"symbol": "SOL", "address": mint}, "quoteToken": {"symbol": "USDC"},
+                    "liquidity": {"usd": 1e6}, "volume": {"h24": volume}, "pairCreatedAt": 0}
+        answer = {"pairs": [pair("F" * 43, 171, 9e9), pair(pro.SOL_MINT, 100.1, 5e6)]}
+        self.bot.client.transport = lambda url, timeout: json.dumps(answer).encode()
+        self.assertAlmostEqual(pro.spread(self.bot.client, 100.0), 0.001)
+
     def test_basis_pays_funding_and_fees(self):
         self.assertEqual(manual.handle(self.bot, {"type": "basis", "action": "open", "amount": 100})["type"], "error")
         self.bot.pro = {"funding": 0.0001}
