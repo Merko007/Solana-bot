@@ -302,40 +302,22 @@ Whale|Držiteľ s veľkým množstvom mince.`.split("\n").map(x=>x.split("|")).s
 let done={};
 try{done=JSON.parse(localStorage.getItem("lekcie")||"{}")||{};}catch(e){}
 
+const back='<a class="back" href="#ucenie">← Úrovne</a>';
 function learnPage(part){
-  const i=LESSONS.findIndex(l=>l.id===part);
-  if(part==="hra") return `<a class="back" href="#ucenie">← Všetky lekcie</a><div id="game">${gameHtml()}</div>`;
-  if(part==="slovnik")
-    return `<a class="back" href="#ucenie">← Všetky lekcie</a><div class="card"><h2>Slovník pojmov</h2><input id="find" placeholder="Hľadaj pojem, napr. spread" aria-label="Hľadaj pojem"><dl id="words">${WORDS.map(([a,b])=>`<div class="word"><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl></div>`;
-  if(i<0){
-    const n=LESSONS.filter(l=>done[l.id]).length;
-    let h=`<div class="hero"><span class="mute">Tvoj pokrok</span><div class="big">${n} z ${LESSONS.length}</div><div class="bar"><i style="width:${n/LESSONS.length*100}%"></i></div><p class="mute">Lekcia je hotová, keď v teste odpovieš správne na všetky otázky.</p></div>
-      <a class="lesson card" href="#ucenie/hra"><span>🎮 Hra na grafoch: kúpiť, počkať či predať?</span><span>→</span></a>`;
-    for(const g of [...new Set(LESSONS.map(l=>l.group))])
-      h+=`<div class="card"><h2>${g}</h2>${LESSONS.filter(l=>l.group===g).map(l=>`<a class="lesson" href="#ucenie/${l.id}"><span>${done[l.id]?"✅":"📘"} ${l.title}</span><span class="mute">${l.min} min</span></a>`).join("")}</div>`;
-    return h+`<div class="card"><h2>Slovník</h2><a class="lesson" href="#ucenie/slovnik"><span>📖 Odborné výrazy</span><span class="mute">${WORDS.length}</span></a></div>
-      <p class="mute">Vzdelávací obsah, nie investičné poradenstvo. Zisk nikto nemôže zaručiť.</p>`;
+  if(part==="slovnik") return glossaryHtml();
+  if(part==="hra") return back+`<div id="game">${gameHtml()}</div>`;
+  if(part&&part.startsWith("test-")){
+    const which=part.slice(5);
+    if(which!=="mix"&&which!=="slovnik"&&!(LEVELS[which-1]&&unlocked(+which))) return homeHtml();
+    if(!test||test.which!==which) newTest(which);
+    return testHtml();
   }
-  const l=LESSONS[i], next=LESSONS[i+1];
-  return `<a class="back" href="#ucenie">← Všetky lekcie</a><article class="card text"><h2>${l.title}</h2>${l.body()}</article>${calcHtml(l.id)}${l.id==="riziko"?calcHtml("riziko2"):""}
-  <div class="card" id="quiz" data-id="${l.id}"><h2>Otestuj sa</h2>${l.quiz.map((q,n)=>`<div class="q" data-q="${n}"><p><b>${q.q}</b></p>${q.a.map((a,k)=>`<button type="button" class="pick" data-a="${k}">${a}</button>`).join("")}<p class="mute why"></p></div>`).join("")}</div>
-  ${next?`<a class="lesson card" href="#ucenie/${next.id}"><span>Ďalej: ${next.title}</span><span>→</span></a>`:`<a class="lesson card" href="#hlavne"><span>Vyskúšaj si to v Tréningu</span><span>→</span></a>`}`;
+  const l=LESSONS.find(x=>x.id===part), level=LEVELS.findIndex(x=>x.lessons.includes(part))+1;
+  if(!l) return homeHtml();
+  if(last&&!unlocked(level)) return back+`<div class="card"><h2>🔒 ${l.title}</h2><p>Najprv zvládni úroveň ${level-1}.</p></div>`;
+  done[l.id]=1;
+  try{localStorage.setItem("lekcie",JSON.stringify(done));}catch(err){}
+  return `${back}<article class="card text"><h2>${l.title}</h2>${l.body()}</article>${calcHtml(l.id)}${l.id==="riziko"?calcHtml("riziko2"):""}
+  <a class="lesson card" href="#ucenie/test-${level}"><span>📝 Otestuj sa: úroveň ${level} (+5 € za správnu)</span><span>→</span></a>`;
 }
 
-document.addEventListener("click",e=>{
-  const b=e.target.closest("#quiz [data-a]");
-  if(!b) return;
-  const box=b.closest("#quiz"), l=LESSONS.find(x=>x.id===box.dataset.id), block=b.closest(".q"), q=l.quiz[block.dataset.q], good=+b.dataset.a===q.ok;
-  block.querySelectorAll("button").forEach(x=>x.classList.remove("good","bad"));
-  b.classList.add(good?"good":"bad");
-  block.querySelector(".why").textContent=good?"✓ Správne. "+q.why:"✗ Skús to znova.";
-  if(box.querySelectorAll("button.good").length===l.quiz.length){
-    done[l.id]=1;
-    try{localStorage.setItem("lekcie",JSON.stringify(done));}catch(err){}
-  }
-});
-document.addEventListener("input",e=>{
-  if(e.target.id!=="find") return;
-  const t=e.target.value.trim().toLocaleLowerCase("sk");
-  document.querySelectorAll("#words .word").forEach(w=>w.hidden=!w.textContent.toLocaleLowerCase("sk").includes(t));
-});

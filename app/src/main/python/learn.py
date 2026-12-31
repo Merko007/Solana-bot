@@ -28,7 +28,7 @@ def features(p, now):
 
 
 def settings(state):
-    return dict({"buy": True, "myexit": False, "since": 0, "kelly": True}, **state.get("learn", {}))
+    return dict({"buy": True, "myexit": False, "since": 0, "kelly": True, "auto": True}, **state.get("learn", {}))
 
 
 def examples(trades):

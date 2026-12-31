@@ -34,7 +34,7 @@ function planText(c,amount,equity,free){
   if(!(amount>=1)) return '<p class="mute">Zadaj sumu a ukážem ti, čo sa môže stať.</p>';
   const stop=tradeResult(c,amount,1-c.stop), take=tradeResult(c,amount,1+c.stop*c.reward);
   const even=(amount*(1+c.fee)+2*c.net)/(amount*(1-c.slip)*(1-c.fee))*(1+c.slip)-1;
-  const share=-stop/equity*100, rr=take/-stop;
+  const share=equity>0?-stop/equity*100:0, rr=take/-stop;
   return `<table>${tr("Na nule si až po raste o",(even*100).toFixed(1)+" %")}
     ${tr(`Ak klesne na stop (−${(c.stop*100).toFixed(0)} %)`,`<span class="down">${money(stop)}</span>`)}
     ${tr(`Ak dosiahne cieľ (+${(c.stop*c.reward*100).toFixed(0)} %)`,`<span class="up">+${money(take)}</span>`)}
@@ -63,17 +63,21 @@ function coinQuiz(r){
 let quizzes={};
 function quizHtml(id,list){
   quizzes[id]=list;
-  return `<div class="miniq" data-quiz="${id}">${list.map((q,n)=>`<div class="q" data-q="${n}"><p><b>${esc(q.q)}</b></p>${q.a.map((a,k)=>`<button type="button" class="pick" data-a="${k}">${esc(a)}</button>`).join("")}<p class="mute why"></p></div>`).join("")}<p class="score"></p></div>`;
+  return `<div class="miniq" data-quiz="${id}">${list.map((q,n)=>`<div class="q" data-q="${n}"><p><b>${esc(q.q)}</b></p>${q.a.map((a,k)=>`<button type="button" class="pick" data-a="${k}">${esc(a)}</button>`).join("")}<button type="button" data-verify disabled>Skontrolovať</button><p class="mute why"></p></div>`).join("")}<p class="score"></p></div>`;
 }
 document.addEventListener("click",e=>{
-  const b=e.target.closest(".miniq [data-a]");
+  const b=e.target.closest(".miniq [data-a], .miniq [data-verify]");
   if(!b) return;
   const wrap=b.closest(".miniq"), block=b.closest(".q"), q=quizzes[wrap.dataset.quiz][block.dataset.q];
-  if(block.dataset.done) return;                    // ráta sa prvá odpoveď
-  const good=+b.dataset.a===q.ok;
+  if(block.dataset.done) return;
+  const options=[...block.querySelectorAll("[data-a]")], check=block.querySelector("[data-verify]");
+  if(b.dataset.a!==undefined){                      // najprv výber, potom overenie
+    options.forEach(x=>x.classList.toggle("on",x===b)); check.disabled=false; return;
+  }
+  const chosen=options.findIndex(x=>x.classList.contains("on")), good=chosen===q.ok;
   block.dataset.done=good?"1":"0";
-  b.classList.add(good?"good":"bad");
-  block.querySelectorAll("[data-a]")[q.ok].classList.add("good");
+  options[chosen].classList.add(good?"good":"bad"); options[q.ok].classList.add("good");
+  check.hidden=true;
   block.querySelector(".why").textContent=(good?"✓ Správne. ":"✗ Nie celkom. ")+q.why;
   const all=[...wrap.querySelectorAll(".q")];
   if(all.every(x=>x.dataset.done)) wrap.querySelector(".score").innerHTML=`<b>Výsledok: ${all.filter(x=>x.dataset.done==="1").length} z ${all.length}</b>`;

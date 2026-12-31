@@ -174,7 +174,7 @@ class Bot:
         today = time.strftime("%Y-%m-%d", time.localtime(self.clock()))
         if day["date"] != today:
             day.update(date=today, start_equity=equity, halted=False)
-        if day["start_equity"] - equity >= day["start_equity"] * self.cfg["daily_loss_limit"] - 1e-9:
+        if day["start_equity"] > 0 and day["start_equity"] - equity >= day["start_equity"] * self.cfg["daily_loss_limit"] - 1e-9:
             day["halted"] = True
 
     def daily_loss(self):
@@ -204,6 +204,8 @@ class Bot:
     def _open_position(self, p, sig, fx, kind):
         cfg, st, now, pool = self.cfg, self.state, self.clock(), p["pool"]
         self.update_day()
+        if kind != "podľa teba" and not learn.settings(st)["auto"]:
+            return False
         if (pool in st["positions"] or st["day"]["halted"]
                 or self.auto_count() >= cfg["max_positions"]
                 or any(x["mint"] == p["mint"] for x in st["positions"].values())

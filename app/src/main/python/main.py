@@ -12,6 +12,7 @@ import socket
 import sys
 import time
 
+import economy
 import manual
 import pro
 from api import ApiError, Client
@@ -153,6 +154,7 @@ def main(argv=None, stop=None, web=None, data_dir=None, owner=None, view=False):
                                 encoding="utf-8")])
         settings.load(cfg, data)
         bot = Bot(cfg, client, store)
+        economy.ensure(bot, data)
     except StateError as e:
         print(e)
         return 2
@@ -187,8 +189,10 @@ def main(argv=None, stop=None, web=None, data_dir=None, owner=None, view=False):
             return {"type": "error", "message": "Konto sa práve odhlásilo."}
 
     def act(job):
-        if view and job.get("type") in ("buy", "sell", "deposit", "withdraw", "settings", "learn", "basis"):
+        if view and job.get("type") in ("buy", "sell", "answer", "settings", "learn", "basis"):
             return {"type": "error", "message": "Obchoduje iné zariadenie. Ťukni na „Obchodovať tu“."}
+        if job.get("type") in ("deposit", "withdraw"):
+            return {"type": "error", "message": "Peniaze sa dajú získať iba testami."}
         if job.get("type") == "settings":
             try:
                 out = settings.save(bot, data, job)
@@ -196,7 +200,7 @@ def main(argv=None, stop=None, web=None, data_dir=None, owner=None, view=False):
                 return {"type": "error", "message": str(e)[:150]}
         else:
             out = manual.handle(bot, job)
-        if out["type"] in ("buy", "sell", "money", "settings", "learn", "basis"):
+        if out["type"] in ("buy", "sell", "answer", "settings", "learn", "basis"):
             web.update(bot)
         return out
 

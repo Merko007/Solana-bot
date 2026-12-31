@@ -3,6 +3,7 @@ import logging
 import math
 import time
 
+import economy
 import learn
 import pro
 import report
@@ -184,7 +185,7 @@ def virtual_money(bot, amount, direction):
 
 
 def set_learning(bot, key, on):
-    if key not in ("buy", "myexit", "kelly"):
+    if key not in ("buy", "myexit", "kelly", "auto"):
         raise ApiError("Neznáme nastavenie.")
     with bot.lock:
         def mutate():
@@ -222,6 +223,8 @@ def handle(bot, job):
             out = evaluate(bot, job.get("pool"), bool(job.get("quick")))
         elif kind in ("deposit", "withdraw"):
             out = virtual_money(bot, job.get("amount"), 1 if kind == "deposit" else -1)
+        elif kind == "answer":
+            out = economy.answer(bot, job.get("id"), job.get("ok") is True)
         elif kind == "learn":
             out = set_learning(bot, job.get("key"), job.get("on") is True)
         elif kind == "basis":

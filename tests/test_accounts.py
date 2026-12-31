@@ -72,7 +72,8 @@ class AccountsTest(unittest.TestCase):
         android_main.cloud_login("abc", "peter@example.com", "Peter", "", True)   # prvé zariadenie
         self.assertEqual(wait(lambda: state().get("user")), "Peter")
         self.assertEqual(post({"type": "login", "name": "x", "password": "y"})["type"], "error")
-        self.assertEqual(post({"type": "deposit", "amount": 100})["type"], "money")
+        self.assertEqual(post({"type": "deposit", "amount": 100})["type"], "error")     # peniaze iba z testov
+        self.assertEqual(post({"type": "answer", "id": "u1:abc", "ok": True})["paid"], 5)
         bundle = android_main.export()
         self.assertTrue(bundle)
 
@@ -83,18 +84,18 @@ class AccountsTest(unittest.TestCase):
 
         android_main.cloud_login("def", "eva@example.com", None, "", True)
         wait(lambda: state().get("user") == "eva")
-        self.assertEqual(state()["cash"], 500)                   # nové konto začína od začiatku
+        self.assertEqual(state()["cash"], 0)                     # nové konto začína od nuly
 
         # to isté konto ako na "druhom zariadení": iba zobrazuje
         android_main.cloud_login("ghi", "iny@example.com", "Iny", bundle, False)
         wait(lambda: state().get("user") == "Iny" and state().get("view"))
-        self.assertEqual(state()["cash"], 600)
-        self.assertEqual(post({"type": "deposit", "amount": 100})["type"], "error")
+        self.assertEqual(state()["cash"], 5)
+        self.assertEqual(post({"type": "answer", "id": "u1:xyz", "ok": True})["type"], "error")
         self.assertEqual(android_main.export(), "")              # neprepíše databázu
 
         android_main.apply("ghi", bundle, False)                 # "Obchodovať tu"
         wait(lambda: state().get("view") is False)
-        self.assertEqual(post({"type": "deposit", "amount": 100})["type"], "money")
+        self.assertEqual(post({"type": "answer", "id": "u1:xyz", "ok": True})["paid"], 5)
 
     def test_local_account_moves_online(self):
         with tempfile.TemporaryDirectory() as root:
