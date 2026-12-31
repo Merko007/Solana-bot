@@ -43,6 +43,9 @@ class Web:
     def __init__(self, page_path, data_dir, port=PORT):
         with open(page_path, "rb") as f:
             page = f.read().decode("utf-8")
+        with open(os.path.join(os.path.dirname(page_path), "intro.js"), encoding="utf-8") as f:
+            intro = f.read()
+        page = page.replace("/*UVOD*/", intro)
         with open(os.path.join(os.path.dirname(page_path), "ui.js"), encoding="utf-8") as f:
             script = f.read()
         self.token = secrets.token_hex(16)
@@ -75,7 +78,7 @@ class Web:
         self.view = False
         self.changed = lambda: None        # volá sa po prihlásení a odhlásení
         with open(os.path.join(os.path.dirname(page_path), "login.html"), encoding="utf-8") as f:
-            self.login_page = f.read().replace("__TOKEN__", self.token).encode("utf-8")
+            self.login_page = f.read().replace("/*UVOD*/", intro).replace("__TOKEN__", self.token).encode("utf-8")
         self.use(data_dir)
 
     def use(self, data_dir, owner=None):

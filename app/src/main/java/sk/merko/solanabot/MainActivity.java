@@ -138,6 +138,16 @@ public class MainActivity extends Activity {
                 runOnUiThread(MainActivity.this::signInWithGoogle);
             }
 
+            // podľa verzie sa po aktualizácii znova ukáže úvodná stránka
+            @JavascriptInterface
+            public String version() {
+                try {
+                    return String.valueOf(getPackageManager().getPackageInfo(getPackageName(), 0).versionCode);
+                } catch (PackageManager.NameNotFoundException error) {
+                    return "0";
+                }
+            }
+
             @JavascriptInterface
             public String googleLogo() {
                 return MainActivity.this.googleLogo();
