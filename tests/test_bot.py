@@ -430,6 +430,19 @@ class Tests(unittest.TestCase):
         self.assertEqual([(w["name"], w["status"], w["passed"]) for w in data["watch"]],
                          [("DOGGO", "KÚPENÉ", True)])
 
+    def test_one_failing_list_does_not_stop_scan(self):
+        normal = self.bot.client.transport
+
+        def transport(url, timeout):
+            if "new_pools" in url:
+                raise urllib.error.URLError("výpadok")
+            return normal(url, timeout)
+
+        self.bot.client.transport = transport
+        self.bot.scan()
+        self.assertEqual(self.bot.connection, "OK (online)")
+        self.assertTrue(self.bot.watch)
+
     def test_no_wallet_or_transaction_code(self):
         for f in glob.glob(os.path.join(ROOT, "*.py")):
             text = pathlib.Path(f).read_text(encoding="utf-8")

@@ -65,7 +65,7 @@ def spread(client, cex):
     pools = [p for p in client._dex_list("search?q=SOL%2FUSDC") if p["name"] == "SOL" and p["quote"] == "USDC"]
     if not pools or cex <= 0:
         raise ApiError("cena na DEX nie je dostupná")
-    return max(pools, key=lambda p: p["liquidity"])["price"] / cex - 1
+    return max(pools, key=lambda p: p["volume"])["price"] / cex - 1
 
 
 def refresh(bot):

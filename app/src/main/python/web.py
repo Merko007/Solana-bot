@@ -15,10 +15,18 @@ import urllib.parse
 from engine import levels, sell_line
 from store import _write_atomic
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 
 PORT = 8766
 APP_FILES = {"/manifest.json": "application/manifest+json", "/sw.js": "text/javascript",
              "/icon-192.png": "image/png", "/icon-512.png": "image/png"}
+
+
+class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        # bez hľadania sieťového mena telefónu, ktoré vie zdržať štart o niekoľko sekúnd
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def stats(trades):
@@ -252,7 +260,7 @@ class Web:
             def log_message(self, *args):
                 pass
 
-        self.server = ThreadingHTTPServer(("0.0.0.0" if pin else "127.0.0.1", self.port), Handler)
+        self.server = Server(("0.0.0.0" if pin else "127.0.0.1", self.port), Handler)
         self.server.daemon_threads = True
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         return "http://127.0.0.1:%d" % self.server.server_address[1]

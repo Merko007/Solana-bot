@@ -202,7 +202,7 @@ def main(argv=None, stop=None, web=None, data_dir=None, owner=None, view=False):
 
     web.handler = handle
     bot.on_update = lambda: web.update(bot)
-    next_scan = next_pro = 0
+    next_scan = next_pro = failures = 0
     try:
         if view:                        # iba zobrazenie: žiadne skeny, nákupy ani predaje
             bot.connection = "OK (online)"
@@ -215,25 +215,35 @@ def main(argv=None, stop=None, web=None, data_dir=None, owner=None, view=False):
         show("Skenujem, prvýkrát to trvá pár minút...")
         while not (stop and stop.is_set()):
             note, pause = "", cfg["exit_check_seconds"]
+            scanning = time.time() >= next_scan
             try:
-                if time.time() >= next_scan:
+                if scanning:
                     started = time.time()
                     client.hurry(not next_scan)
                     bot.scan()
                     client.hurry(False)
                     next_scan = started + cfg["scan_interval_seconds"]
+                    failures = 0
                 else:
                     bot.check_exits()
                     bot.check_new()
+                    if bot.state["positions"]:      # ceny sa naozaj načítali
+                        failures = 0
                 if time.time() >= next_pro:          # raz za 15 minút
                     next_pro = time.time() + 900
                     pro.refresh(bot)
                 pro.accrue(bot)
             except (ApiError, OSError) as e:
-                bot.connection = "CHYBA"
-                note = str(e)[:120]
-                logging.getLogger("bot").warning(note)
-                pause = 120
+                failures += 1
+                note = "Skúšam znova..."
+                logging.getLogger("bot").warning(str(e)[:120])
+                if failures >= 3:                   # jeden výpadok ešte nie je chyba spojenia
+                    bot.connection = "CHYBA"
+                    note = str(e)[:120]
+                if scanning:
+                    client.hurry(False)
+                    if failures >= 2:               # medzi pokusmi o sken sa strážia pozície
+                        next_scan = time.time() + 60
             show(note)
             if stop:
                 stop.wait(pause)

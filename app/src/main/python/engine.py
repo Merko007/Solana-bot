@@ -521,12 +521,21 @@ class Bot:
         self.on_update()
         found = {}
         early = not self.watch         # prvý sken: zoznam ukazovať priebežne
+        loaded, failed = False, None
         for load in (lambda: self.client.trending(1), lambda: self.client.trending(2),
                      self.client.new_pools):
-            for p in load():
-                found.setdefault(p["mint"], p)
+            try:
+                for p in load():
+                    found.setdefault(p["mint"], p)
+                loaded = True
+            except ApiError as e:           # výpadok jedného zoznamu nezastaví sken
+                failed = e
+                log.warning("Zoznam mincí: %s", e)
+                continue
             if early:
                 self.preview(found.values(), now)
+        if not loaded:
+            raise failed
         self.connection = "OK (online)"
         good = sorted((p for p in found.values() if not pool_filter(p, cfg, now)),
                       key=lambda p: -p["volume"])[:cfg["max_candidates"]]
