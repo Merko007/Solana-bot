@@ -3,7 +3,7 @@ import logging
 import math
 import statistics
 
-from api import ApiError, NetworkError
+from api import DEX, ApiError, NetworkError
 
 log = logging.getLogger("bot")
 KRAKEN = "https://api.kraken.com/0/public/OHLC?interval=60&pair="
@@ -63,11 +63,20 @@ def hourly_closes(client, pair):
 
 def spread(client, cex):
     """Rozdiel ceny SOL na decentralizovanej a centralizovanej burze."""
-    pools = [p for p in client._dex_list("search?q=SOL%2FUSDC") if p["mint"] == SOL_MINT and p["quote"] == "USDC"]
-    if not pools or cex <= 0:
+    data = client._get(DEX + "tokens/" + SOL_MINT, 0.3)
+    best = None
+    for pair in (data.get("pairs") or []) if isinstance(data, dict) else []:
+        try:
+            if (pair["chainId"] == "solana" and pair["baseToken"]["address"] == SOL_MINT
+                    and pair["quoteToken"]["symbol"] == "USDC"):
+                row = (float(pair["volume"]["h24"]), float(pair["priceUsd"]))
+                best = max(best or row, row)
+        except (KeyError, TypeError, ValueError):
+            continue
+    if best is None or cex <= 0:
         raise ApiError("cena na DEX nie je dostupná")
-    gap = max(pools, key=lambda p: p["volume"])["price"] / cex - 1
-    if abs(gap) > 0.05:                  # taký rozdiel pri SOL znamená zlý údaj
+    gap = best[1] / cex - 1
+    if not abs(gap) <= 0.05:             # taký rozdiel pri SOL znamená zlý údaj
         raise ApiError("nezmyselná cena na DEX")
     return gap
 
