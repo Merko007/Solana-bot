@@ -304,18 +304,20 @@ try{done=JSON.parse(localStorage.getItem("lekcie")||"{}")||{};}catch(e){}
 
 function learnPage(part){
   const i=LESSONS.findIndex(l=>l.id===part);
+  if(part==="hra") return `<a class="back" href="#ucenie">← Všetky lekcie</a><div id="game">${gameHtml()}</div>`;
   if(part==="slovnik")
     return `<a class="back" href="#ucenie">← Všetky lekcie</a><div class="card"><h2>Slovník pojmov</h2><input id="find" placeholder="Hľadaj pojem, napr. spread" aria-label="Hľadaj pojem"><dl id="words">${WORDS.map(([a,b])=>`<div class="word"><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl></div>`;
   if(i<0){
     const n=LESSONS.filter(l=>done[l.id]).length;
-    let h=`<div class="hero"><span class="mute">Tvoj pokrok</span><div class="big">${n} z ${LESSONS.length}</div><div class="bar"><i style="width:${n/LESSONS.length*100}%"></i></div><p class="mute">Lekcia je hotová, keď v teste odpovieš správne na všetky otázky.</p></div>`;
+    let h=`<div class="hero"><span class="mute">Tvoj pokrok</span><div class="big">${n} z ${LESSONS.length}</div><div class="bar"><i style="width:${n/LESSONS.length*100}%"></i></div><p class="mute">Lekcia je hotová, keď v teste odpovieš správne na všetky otázky.</p></div>
+      <a class="lesson card" href="#ucenie/hra"><span>🎮 Hra na grafoch: kúpiť, počkať či predať?</span><span>→</span></a>`;
     for(const g of [...new Set(LESSONS.map(l=>l.group))])
       h+=`<div class="card"><h2>${g}</h2>${LESSONS.filter(l=>l.group===g).map(l=>`<a class="lesson" href="#ucenie/${l.id}"><span>${done[l.id]?"✅":"📘"} ${l.title}</span><span class="mute">${l.min} min</span></a>`).join("")}</div>`;
     return h+`<div class="card"><h2>Slovník</h2><a class="lesson" href="#ucenie/slovnik"><span>📖 Odborné výrazy</span><span class="mute">${WORDS.length}</span></a></div>
       <p class="mute">Vzdelávací obsah, nie investičné poradenstvo. Zisk nikto nemôže zaručiť.</p>`;
   }
   const l=LESSONS[i], next=LESSONS[i+1];
-  return `<a class="back" href="#ucenie">← Všetky lekcie</a><article class="card text"><h2>${l.title}</h2>${l.body()}</article>
+  return `<a class="back" href="#ucenie">← Všetky lekcie</a><article class="card text"><h2>${l.title}</h2>${l.body()}</article>${calcHtml(l.id)}${l.id==="riziko"?calcHtml("riziko2"):""}
   <div class="card" id="quiz" data-id="${l.id}"><h2>Otestuj sa</h2>${l.quiz.map((q,n)=>`<div class="q" data-q="${n}"><p><b>${q.q}</b></p>${q.a.map((a,k)=>`<button type="button" class="pick" data-a="${k}">${a}</button>`).join("")}<p class="mute why"></p></div>`).join("")}</div>
   ${next?`<a class="lesson card" href="#ucenie/${next.id}"><span>Ďalej: ${next.title}</span><span>→</span></a>`:`<a class="lesson card" href="#hlavne"><span>Vyskúšaj si to v Tréningu</span><span>→</span></a>`}`;
 }

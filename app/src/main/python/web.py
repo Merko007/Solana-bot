@@ -47,7 +47,9 @@ class Web:
             script = f.read()
         self.token = secrets.token_hex(16)
         with open(os.path.join(os.path.dirname(page_path), "lessons.js"), encoding="utf-8") as f:
-            page = page.replace("/*LEKCIE*/", f.read())
+            lessons = f.read()
+        with open(os.path.join(os.path.dirname(page_path), "coach.js"), encoding="utf-8") as f:
+            page = page.replace("/*LEKCIE*/", lessons + f.read())
         self.page = page.replace("/*UI*/", script.replace("__TOKEN__", self.token)).encode("utf-8")
         self.wifi = None
         self.handler = lambda job: {"type": "error", "message": "Bot sa ešte spúšťa."}
@@ -151,6 +153,8 @@ class Web:
             "scan": bot.scan_info or self.last_scan[1],
             "positions": positions, "signals": signals, "learning": learn.status(st), "pro": pro.status(bot),
             "settings": settings.current(cfg),
+            "costs": {"fee": cfg["fee_rate"], "slip": cfg["slippage"], "net": cfg["network_fee_eur"],
+                      "stop": cfg["stop_min"], "reward": cfg["reward_risk"]},
             "stats": stats(st["trades"]), "trades": st["trades"][-20:][::-1], "tradeCount": len(st["trades"]),
             "history": self.history + [[now, equity]]}).encode("utf-8")
         if bot.connection.startswith("OK"):

@@ -7,7 +7,7 @@ import learn
 import pro
 import report
 from api import ApiError, check
-from engine import late_problem, pool_filter, safety_problem, signal_from
+from engine import age_hours, ema, late_problem, pool_filter, safety_problem, signal_from
 
 log = logging.getLogger("bot")
 
@@ -69,7 +69,12 @@ def evaluate(bot, pool, quick=False):
         pro.append("Graf: cena rastie, RSI %.0f" % sig["rsi"])
     else:
         con.append("Graf: teraz nie je nákupný signál (RSI %.0f)" % sig["rsi"])
-    return _result(bot, p, pool, pro, con)
+    out = _result(bot, p, pool, pro, con)
+    if sig:
+        closes = [c["close"] for c in candles]
+        short, long = ema(closes, 9)[-1], ema(closes, 21)[-1]
+        out["facts"].update(rsi=sig["rsi"], trend=closes[-1] > short > long)
+    return out
 
 
 def _quick(bot, p, pool, pro, con):
@@ -97,7 +102,13 @@ def _quick(bot, p, pool, pro, con):
 def _result(bot, p, pool, pro, con):
     cfg = bot.cfg
     cost = 50.0 * (2 * (cfg["fee_rate"] + cfg["slippage"])) + 2 * cfg["network_fee_eur"]
-    return {"type": "eval", "pool": pool, "name": p["name"], "mint": p["mint"],
+    try:
+        age = age_hours(p["created"], bot.clock())
+    except (ValueError, TypeError):
+        age = None
+    facts = {"volume": p["volume"], "age": age, "buys": p["buys"], "sells": p["sells"], "rsi": None,
+             "trend": None, "minLiq": cfg["min_liquidity_usd"], "minVol": cfg["min_volume_usd"]}
+    return {"type": "eval", "facts": facts, "pool": pool, "name": p["name"], "mint": p["mint"],
             "usd": p["price"], "change": p["change_h24"], "change1": p["change_h1"],
             "own": own_result(bot, p["mint"]), "liquidity": p["liquidity"],
             "yes": not con, "pro": pro, "con": con, "cost50": cost, "cash": bot.state["cash"]}

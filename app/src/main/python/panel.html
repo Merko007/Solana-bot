@@ -63,6 +63,9 @@ h3{font-size:15px;margin-top:18px;color:#8cc0ff}.fig{margin:12px 0;background:va
 .lesson{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none}a.lesson.card{padding:14px;border:1px solid var(--line)}
 .back{color:#7ab8ff;text-decoration:none;display:block;padding:8px 0}#app a{color:#7ab8ff}#app a.lesson{color:var(--text)}
 .bar{height:8px;background:var(--line);border-radius:4px;margin:6px 0 10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--up)}
+details.fact{border-top:1px solid var(--line);padding:9px 0}details.fact summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer}details.fact p{color:var(--mute);font-size:14px;margin-top:6px}
+.slide{display:block;border:0}.slide input{padding:0;border:0;accent-color:#3987e5}.calc .result{margin-top:10px}
+button.pick.on{border-color:var(--c1);background:#3987e52e}button:disabled{opacity:.55}
 button.pick.good{border-color:var(--up);background:#3fbf7f26}button.pick.bad{border-color:var(--down);background:#f0716b26}.q{margin-top:14px}
 dt{font-weight:700;margin-top:12px}dd{color:var(--mute);margin:0}
 main[data-tab=ucenie]>*{grid-column:1/-1}
@@ -181,7 +184,7 @@ hlavne(d){
     h+=`<div class="card" data-card="${esc(p.pool)}"><div class="head"><div class="row"><h2><span class="dot" style="background:${C[i%5]}"></span>${esc(p.name)} <span class="mute">${esc(p.kind)}</span></h2><b class="${cls(p.pnl)}">${(p.price/p.entry-1)>=0?"+":""}${((p.price/p.entry-1)*100).toFixed(1)} % · ${sign(p.pnl)}</b></div></div>
     ${miniChart(p.pool,p.name)}
     <div class="foot">
-    <div class="row mute"><span>teraz ${num(p.price)}</span><span>nakúpené ${when(p.opened)}</span></div><p class="mute">${p.free?`<b>Predávaš ty, bot ju nepredá.</b> nákup ${num(p.entry)} €`:`stop ${num(p.stop)} · nákup ${num(p.entry)} · cieľ ${num(p.take)} €`}</p><button class="sell" data-sell="${esc(p.pool)}" data-name="${esc(p.name)}">Predať teraz</button></div></div>`;
+    <div class="row mute"><span>teraz ${num(p.price)}</span><span>nakúpené ${when(p.opened)}</span></div><p class="mute">${p.free?`<b>Predávaš ty, bot ju nepredá.</b> nákup ${num(p.entry)} €`:`stop ${num(p.stop)} · nákup ${num(p.entry)} · cieľ ${num(p.take)} €`}</p><button type="button" class="second" data-pool="${esc(p.pool)}">Rozbor a mini test</button><button class="sell" data-sell="${esc(p.pool)}" data-name="${esc(p.name)}">Predať teraz</button></div></div>`;
   });
   return h;
 },
@@ -240,6 +243,7 @@ function drawLearn(){
   if(app.dataset.route!==location.hash){          // obnovenie údajov lekciu neprekreslí
     app.dataset.route=location.hash; app.dataset.tab="ucenie";
     app.innerHTML=learnPage(location.hash.split("/")[1]);
+    app.querySelectorAll(".calc").forEach(runCalc);
   }
   mark("ucenie");
 }

@@ -14,7 +14,7 @@ async function send(job,quiet){
     const out=await r.json();
     if(mine!==latest) return;
     if(job.type==="eval"&&!job.quick&&out.type==="error"){
-      box("more").textContent="Kontrolu sa nepodarilo doplniť: "+out.message; return;
+      box("more").textContent="Kontrolu sa nepodarilo doplniť: "+out.message; if(chosen&&chosen.showQuiz) chosen.showQuiz(); return;
     }
     if(job.type==="eval"&&out.type==="error"&&box("rbody")){box("rbody").innerHTML=`<p class="down">${esc(out.message)}</p>`;return;}
     show(out);
@@ -27,7 +27,7 @@ function show(r){
   const out=box("result");
   if(r.type!=="eval") out.dataset.pool="";
   if(r.type==="error"){out.innerHTML=`<p class="down">${esc(r.message)}</p>`;return;}
-  if(r.type==="buy"||r.type==="sell"){out.innerHTML=`<p class="up">${esc(r.message)}</p>`;return;}
+  if(r.type==="buy"||r.type==="sell"){out.innerHTML=recap(r);return;}
   if(r.type==="search"){
     out.innerHTML='<p class="mute">Vyber správnu mincu. Rovnaký názov môžu mať aj podvodné kópie.</p>'+
       r.matches.map((m,i)=>`<button class="pick" data-i="${i}"><b>${esc(m.name)}</b> / ${esc(m.quote)} ${pct(m.change_h24)}<span class="mute"> za 24 h</span><br>$${num(m.price)} · 1 h ${pct(m.change_h1)}${m.own===null?"":" · tvoja pozícia "+pct(m.own)}<br><span class="mute">likvidita ${usd(m.liquidity)} · objem ${usd(m.volume)}<br>adresa ${esc(m.mint.slice(0,6))}…${esc(m.mint.slice(-4))}</span></button>`).join("");
@@ -38,19 +38,28 @@ function show(r){
   chosen=r;
   sheetChart(r.pool,r.name);
   box("rhead").innerHTML=`<h2 class="${r.yes?"up":"down"}">${esc(r.name)}: ${r.yes?"ÁNO, spĺňa pravidlá":"NIE, neodporúčam"}${r.quick?" (predbežne)":""}</h2>`;
-  box("rbody").innerHTML=`<p class="mute" id="more">${r.quick?"Dopĺňam kontrolu tokenu…":""}</p>
+  const test=box("coinquiz")&&out.dataset.quiz===r.pool&&box("coinquiz").querySelector(".miniq")?box("coinquiz").innerHTML:"";
+  box("rbody").innerHTML=`<p class="mute" id="more">${r.quick?"Dopĺňam kontrolu tokenu a graf…":""}</p>
     <p>$${num(r.usd)} · 1 h ${pct(r.change1)} · 24 h ${pct(r.change)}${r.own===null?"":"<br>Tvoja pozícia: "+pct(r.own)}</p>
-    <p class="mute">likvidita ${usd(r.liquidity)}</p>
-    ${r.pro.map(t=>`<p class="up">✓ ${esc(t)}</p>`).join("")}${r.con.map(t=>`<p class="down">✗ ${esc(t)}</p>`).join("")}
+    ${coinFacts(r)}
     ${r.own===null?"":`<button type="button" class="sell" data-sell="${esc(r.pool)}" data-name="${esc(r.name)}">Predať, čo mám</button>`}
-    <p class="mute">Áno neznamená istý zisk. Nákup a predaj 50 € stojí asi ${eur(r.cost50)}.</p>
+    <h3>Vyskúšaj si nákup</h3>
     <input id="amount" inputmode="decimal" aria-label="Suma v eurách" placeholder="Suma v € (máš ${eur(r.cash)})">
-    <button id="buy">Kúpiť</button>`;
+    <div class="ranges">${[10,25,50].map(x=>`<button type="button" data-quick="${x}">${x} €</button>`).join("")}</div>
+    <div id="plan"></div>
+    <button id="buy">Kúpiť nanečisto</button>
+    <h3>Mini test o tejto minci</h3><div id="coinquiz"></div>`;
   box("amount").value=typed;
+  const plan=()=>{if(last&&last.costs) box("plan").innerHTML=planText(last.costs,Number(box("amount").value.replace(",",".")),last.equity,last.learning&&last.learning.myexit);};
+  box("amount").oninput=plan; plan();
+  box("rbody").querySelectorAll("[data-quick]").forEach(x=>x.onclick=()=>{box("amount").value=x.dataset.quick;plan();});
+  out.dataset.quiz=r.pool;
+  const quiz=()=>{box("coinquiz").innerHTML=test||quizHtml("coin",coinQuiz(r));};
+  if(r.quick){box("coinquiz").innerHTML='<p class="mute">Pripravujem otázky…</p>';r.showQuiz=quiz;} else quiz();
   box("buy").onclick=()=>{
-    const a=box("amount").value.trim().replace(",",".");
-    if(!(Number(a)>=1)){box("amount").placeholder="Zadaj sumu aspoň 1 €";box("amount").value="";return;}
-    if(confirm(`Kúpiť ${chosen.name} za ${a} €?`+(chosen.yes?"":" Bot to neodporúča."))) send({type:"buy",pool:chosen.pool,amount:a});
+    const a=Number(box("amount").value.trim().replace(",","."));
+    if(!(a>=1)){box("amount").placeholder="Zadaj sumu aspoň 1 €";box("amount").value="";return;}
+    if(last&&last.costs) askBuy(chosen,a);
   };
 }
 box("app").addEventListener("click",e=>{
@@ -97,9 +106,7 @@ box("close").onclick=closeSheet;
 addEventListener("hashchange",closeSheet);
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-sell]");
-  if(!b||!confirm(`Predať ${b.dataset.name} za aktuálnu cenu?`)) return;
-  openSheet();
-  send({type:"sell",pool:b.dataset.sell});
+  if(b) askSell(b.dataset.sell,b.dataset.name);
 });
 box("ask").onsubmit=e=>{e.preventDefault();const t=box("q").value.trim();if(t)send({type:"search",text:t});};
 box("q").oninput=()=>{
